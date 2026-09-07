@@ -54,14 +54,27 @@ export function generateTestsForPage(
   outDir: string
 ): { filePath: string; testCount: number } {
   const included = pagePlan.components.flatMap((c) => c.testCases.filter((tc) => tc.included));
+
+  // Each Playwright test run gets a fresh browser context with no stored consent, so the
+  // cookie banner reappears on every single test's page load — this must dismiss it too,
+  // not just the crawl. Path is computed relative to outDir rather than hardcoded, since
+  // outDir isn't guaranteed to be exactly one level below the project root.
+  const cookieBannerRelPath = path
+    .relative(outDir, path.join(process.cwd(), "src", "lib", "cookieBanner"))
+    .split(path.sep)
+    .join("/");
+  const cookieBannerImport = cookieBannerRelPath.startsWith(".") ? cookieBannerRelPath : `./${cookieBannerRelPath}`;
+
   const lines: string[] = [
     `import { test, expect } from '@playwright/test';`,
+    `import { dismissCookieBanner } from '${cookieBannerImport}';`,
     ``,
     `// Auto-generated from the reviewed test plan for ${url}`,
     `// Edit the plan and regenerate rather than hand-editing this file.`,
     `test.describe('${tsStringEscape(pagePlan.pageId)}', () => {`,
     `  test.beforeEach(async ({ page }) => {`,
     `    await page.goto('${tsStringEscape(url)}');`,
+    `    await dismissCookieBanner(page);`,
     `  });`,
     ``,
   ];
