@@ -45,6 +45,7 @@ export interface PagePlan {
   pageId: string;
   url: string;
   components: ComponentPlan[];
+  error?: string; // set when the Claude analysis call failed for this page
 }
 
 export interface TestPlan {

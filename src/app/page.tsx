@@ -215,6 +215,13 @@ export default function Home() {
 
           {tab === "plan" && (
             <div>
+              {plan.pages.length > 0 && plan.pages.every((pp) => pp.error) && (
+                <p style={{ color: "#c0392b" }}>
+                  Analysis failed on every page — check the server logs and your
+                  ANTHROPIC_API_KEY in .env.local (the .env.example placeholder
+                  will fail with a 401).
+                </p>
+              )}
               <table className="plan-table">
                 <thead>
                   <tr>
@@ -231,6 +238,14 @@ export default function Home() {
                       <tr className="page-divider" key={pp.pageId}>
                         <td colSpan={5}>{pp.url}</td>
                       </tr>
+                      {pp.error && (
+                        <tr key={`${pp.pageId}-error`}>
+                          <td></td>
+                          <td colSpan={4} style={{ color: "#c0392b" }}>
+                            Analysis failed: {pp.error}
+                          </td>
+                        </tr>
+                      )}
                       {pp.components.map((c, ci) => (
                         <>
                           {c.testCases.map((tc: TestCase) => (

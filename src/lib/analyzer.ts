@@ -45,7 +45,7 @@ export async function analyzePage(page: PageRecord): Promise<PagePlan> {
   const imageData = fs.readFileSync(page.screenshotPath).toString("base64");
 
   const response = await client.messages.create({
-    model: "claude-sonnet-4-6",
+    model: "claude-sonnet-5",
     max_tokens: 2000,
     system: SYSTEM_PROMPT,
     messages: [
@@ -72,7 +72,7 @@ export async function analyzePage(page: PageRecord): Promise<PagePlan> {
   try {
     parsed = JSON.parse(cleaned);
   } catch {
-    parsed = { components: [] };
+    throw new Error(`Claude returned non-JSON response: ${raw.slice(0, 200)}`);
   }
 
   let counter = 0;
@@ -93,8 +93,10 @@ export async function analyzeSitemap(sitemap: Sitemap, runDir: string): Promise<
   for (const page of sitemap.pages) {
     try {
       pages.push(await analyzePage(page));
-    } catch (err) {
-      pages.push({ pageId: page.id, url: page.url, components: [] });
+    } catch (err: any) {
+      const message = err?.error?.error?.message ?? err?.message ?? String(err);
+      console.error(`[analyze] ${page.id} (${page.url}) failed:`, message);
+      pages.push({ pageId: page.id, url: page.url, components: [], error: message });
     }
   }
   const plan: TestPlan = { runId: sitemap.runId, generatedAt: new Date().toISOString(), pages };
