@@ -44,6 +44,50 @@ function matchesFilters(url: string, include?: string[], exclude?: string[]): bo
   return true;
 }
 
+// Known consent-management-platform selectors, tried first since they're unambiguous.
+const KNOWN_COOKIE_SELECTORS = [
+  "#onetrust-accept-btn-handler", // OneTrust
+  "#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll", // Cookiebot
+  "button#didomi-notice-agree-button", // Didomi
+  ".qc-cmp2-summary-buttons button[mode='primary']", // Quantcast Choice
+  "button[data-testid='uc-accept-all-button']", // Usercentrics
+  "#hs-eu-confirmation-button", // HubSpot
+];
+
+// Generic fallback: any visible button/link whose accessible name looks like a consent action.
+const COOKIE_TEXT_PATTERN =
+  /^(accept( all)?|allow( all)?|agree|i agree|got it|ok|okay|allow cookies|accept cookies)$/i;
+
+async function dismissCookieBanner(page: Page): Promise<boolean> {
+  for (const selector of KNOWN_COOKIE_SELECTORS) {
+    try {
+      const el = page.locator(selector).first();
+      if (await el.isVisible({ timeout: 800 })) {
+        await el.click({ timeout: 800 });
+        return true;
+      }
+    } catch {
+      /* selector not present on this site, keep trying */
+    }
+  }
+
+  try {
+    const candidates = page.getByRole("button", { name: COOKIE_TEXT_PATTERN });
+    const count = await candidates.count();
+    for (let i = 0; i < count; i++) {
+      const el = candidates.nth(i);
+      if (await el.isVisible({ timeout: 500 })) {
+        await el.click({ timeout: 800 });
+        return true;
+      }
+    }
+  } catch {
+    /* no matching button, nothing to dismiss */
+  }
+
+  return false;
+}
+
 async function extractElements(page: Page): Promise<ElementRecord[]> {
   // Pull interactive elements with accessible names so we get stable, reusable locators.
   return page.evaluate(() => {
@@ -157,6 +201,11 @@ export async function crawlSite(
       try {
         const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
         await page.waitForTimeout(500); // let animations/lazy content settle a beat
+
+        if (await dismissCookieBanner(page)) {
+          onEvent({ type: "cookie_banner_dismissed", url });
+          await page.waitForTimeout(300); // let the banner's exit animation finish
+        }
 
         const id = slugify(url);
         const screenshotPath = path.join(screenshotsDir, `${id}.png`);

@@ -13,6 +13,7 @@ export default function Home() {
   const [exploring, setExploring] = useState(false);
   const [pages, setPages] = useState<PageRecord[]>([]);
   const [sitemap, setSitemap] = useState<Sitemap | null>(null);
+  const [cookieDismissals, setCookieDismissals] = useState<string[]>([]);
 
   const [analyzing, setAnalyzing] = useState(false);
   const [plan, setPlan] = useState<TestPlan | null>(null);
@@ -27,6 +28,7 @@ export default function Home() {
     setExploring(true);
     setPages([]);
     setSitemap(null);
+    setCookieDismissals([]);
     setPlan(null);
     setGeneratedFiles([]);
     setResults([]);
@@ -56,6 +58,8 @@ export default function Home() {
         const event = JSON.parse(line);
         if (event.type === "page_captured") {
           setPages((prev) => [...prev, event.page]);
+        } else if (event.type === "cookie_banner_dismissed") {
+          setCookieDismissals((prev) => [...prev, event.url]);
         } else if (event.type === "done") {
           setSitemap(event.sitemap);
         }
@@ -175,6 +179,11 @@ export default function Home() {
       {(pages.length > 0 || exploring) && (
         <section className="panel">
           <h2>Sitemap ({pages.length}{sitemap ? "" : "…"})</h2>
+          {cookieDismissals.length > 0 && (
+            <p className="empty-hint">
+              Dismissed cookie consent banner on {cookieDismissals.length} page(s)
+            </p>
+          )}
           <div className="sitemap-grid">
             {pages.map((p) => (
               <div className="page-card" key={p.id}>

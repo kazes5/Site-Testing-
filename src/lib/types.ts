@@ -56,6 +56,7 @@ export interface TestPlan {
 // SSE event shapes sent from /api/explore to the browser
 export type ExploreEvent =
   | { type: "page_found"; url: string; depth: number }
+  | { type: "cookie_banner_dismissed"; url: string }
   | { type: "page_captured"; page: PageRecord }
   | { type: "error"; url: string; message: string }
   | { type: "done"; sitemap: Sitemap };
