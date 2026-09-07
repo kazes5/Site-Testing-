@@ -58,25 +58,27 @@ const KNOWN_COOKIE_SELECTORS = [
 const COOKIE_TEXT_PATTERN =
   /^(accept( all)?|allow( all)?|agree|i agree|got it|ok|okay|allow cookies|accept cookies)$/i;
 
+// Consent banners are frequently injected asynchronously (OneTrust's stub script fetches
+// the rule set before rendering, often 1-3s after DOMContentLoaded), so we actively wait
+// for one to appear rather than polling once — but cap the wait so pages without any
+// banner don't stall the crawl.
 async function dismissCookieBanner(page: Page): Promise<boolean> {
-  for (const selector of KNOWN_COOKIE_SELECTORS) {
-    try {
-      const el = page.locator(selector).first();
-      if (await el.isVisible({ timeout: 800 })) {
-        await el.click({ timeout: 800 });
-        return true;
-      }
-    } catch {
-      /* selector not present on this site, keep trying */
-    }
+  try {
+    const known = page.locator(KNOWN_COOKIE_SELECTORS.join(", ")).first();
+    await known.waitFor({ state: "visible", timeout: 3000 });
+    await known.click({ timeout: 1000 });
+    return true;
+  } catch {
+    /* no known CMP banner appeared within the budget, try the generic fallback */
   }
 
   try {
     const candidates = page.getByRole("button", { name: COOKIE_TEXT_PATTERN });
+    await candidates.first().waitFor({ state: "visible", timeout: 1500 });
     const count = await candidates.count();
     for (let i = 0; i < count; i++) {
       const el = candidates.nth(i);
-      if (await el.isVisible({ timeout: 500 })) {
+      if (await el.isVisible().catch(() => false)) {
         await el.click({ timeout: 800 });
         return true;
       }
