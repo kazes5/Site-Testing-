@@ -25,13 +25,21 @@ export async function POST() {
     return NextResponse.json({ error: "Playwright failed to load test files", details: messages }, { status: 500 });
   }
 
-  const results = (report.suites ?? []).flatMap((suite: any) =>
-    (suite.specs ?? []).map((spec: any) => ({
+  // Every generated test file wraps its cases in test.describe(pageId, ...), so the JSON
+  // reporter nests specs one level below the file-level suite (file suite -> describe suite
+  // -> specs), never directly on it. Must walk suite.suites recursively, not just top-level
+  // suite.specs, or every result is silently dropped despite tests actually having run.
+  function collectResults(suite: any): { title: string; file: string; status: string }[] {
+    const own = (suite.specs ?? []).map((spec: any) => ({
       title: spec.title,
       file: suite.file,
       status: spec.ok ? "passed" : "failed",
-    }))
-  );
+    }));
+    const nested = (suite.suites ?? []).flatMap(collectResults);
+    return [...own, ...nested];
+  }
+
+  const results = (report.suites ?? []).flatMap(collectResults);
 
   return NextResponse.json({ results, raw: report.stats });
 }
