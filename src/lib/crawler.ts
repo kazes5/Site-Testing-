@@ -44,8 +44,19 @@ function matchesFilters(url: string, include?: string[], exclude?: string[]): bo
   return true;
 }
 
-// Known consent-management-platform selectors, tried first since they're unambiguous.
-const KNOWN_COOKIE_SELECTORS = [
+// Known consent-management-platform selectors for the minimum-consent option, tried
+// first — reject/necessary-only rather than accept-all, per privacy preference.
+const KNOWN_COOKIE_REJECT_SELECTORS = [
+  "#onetrust-reject-all-handler", // OneTrust
+  "#CybotCookiebotDialogBodyLevelButtonLevelOptinDeclineAll", // Cookiebot
+  "button#didomi-notice-disagree-button", // Didomi
+  ".qc-cmp2-summary-buttons button[mode='secondary']", // Quantcast Choice
+  "button[data-testid='uc-deny-all-button']", // Usercentrics
+];
+
+// Known CMP "accept all" selectors — fallback when no reject/minimal option is offered,
+// so a banner never blocks the crawl outright.
+const KNOWN_COOKIE_ACCEPT_SELECTORS = [
   "#onetrust-accept-btn-handler", // OneTrust
   "#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll", // Cookiebot
   "button#didomi-notice-agree-button", // Didomi
@@ -54,27 +65,27 @@ const KNOWN_COOKIE_SELECTORS = [
   "#hs-eu-confirmation-button", // HubSpot
 ];
 
-// Generic fallback: any visible button/link whose accessible name looks like a consent action.
-const COOKIE_TEXT_PATTERN =
+// Generic fallback text patterns, reject/minimal tried before accept-all.
+const COOKIE_REJECT_TEXT_PATTERN =
+  /^(reject( all)?|decline( all)?|necessary only|only necessary|only essential|essential only|no,? thanks|deny( all)?|do not accept|disagree)$/i;
+const COOKIE_ACCEPT_TEXT_PATTERN =
   /^(accept( all)?|allow( all)?|agree|i agree|got it|ok|okay|allow cookies|accept cookies)$/i;
 
-// Consent banners are frequently injected asynchronously (OneTrust's stub script fetches
-// the rule set before rendering, often 1-3s after DOMContentLoaded), so we actively wait
-// for one to appear rather than polling once — but cap the wait so pages without any
-// banner don't stall the crawl.
-async function dismissCookieBanner(page: Page): Promise<boolean> {
+async function tryClickKnownSelector(page: Page, selectors: string[], budgetMs: number): Promise<boolean> {
   try {
-    const known = page.locator(KNOWN_COOKIE_SELECTORS.join(", ")).first();
-    await known.waitFor({ state: "visible", timeout: 3000 });
+    const known = page.locator(selectors.join(", ")).first();
+    await known.waitFor({ state: "visible", timeout: budgetMs });
     await known.click({ timeout: 1000 });
     return true;
   } catch {
-    /* no known CMP banner appeared within the budget, try the generic fallback */
+    return false;
   }
+}
 
+async function tryClickByText(page: Page, pattern: RegExp, budgetMs: number): Promise<boolean> {
   try {
-    const candidates = page.getByRole("button", { name: COOKIE_TEXT_PATTERN });
-    await candidates.first().waitFor({ state: "visible", timeout: 1500 });
+    const candidates = page.getByRole("button", { name: pattern });
+    await candidates.first().waitFor({ state: "visible", timeout: budgetMs });
     const count = await candidates.count();
     for (let i = 0; i < count; i++) {
       const el = candidates.nth(i);
@@ -84,9 +95,21 @@ async function dismissCookieBanner(page: Page): Promise<boolean> {
       }
     }
   } catch {
-    /* no matching button, nothing to dismiss */
+    /* no matching button */
   }
+  return false;
+}
 
+// Consent banners are frequently injected asynchronously (OneTrust's stub script fetches
+// the rule set before rendering, often 1-3s after DOMContentLoaded), so we actively wait
+// for one to appear rather than polling once — but cap the wait so pages without any
+// banner don't stall the crawl. Prefers reject/necessary-only over accept-all; falls back
+// to accept-all only when no minimal-consent option is offered, so the crawl always proceeds.
+async function dismissCookieBanner(page: Page): Promise<boolean> {
+  if (await tryClickKnownSelector(page, KNOWN_COOKIE_REJECT_SELECTORS, 3000)) return true;
+  if (await tryClickByText(page, COOKIE_REJECT_TEXT_PATTERN, 1000)) return true;
+  if (await tryClickKnownSelector(page, KNOWN_COOKIE_ACCEPT_SELECTORS, 500)) return true;
+  if (await tryClickByText(page, COOKIE_ACCEPT_TEXT_PATTERN, 500)) return true;
   return false;
 }
 
