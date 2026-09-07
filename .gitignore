@@ -1,0 +1,10 @@
+node_modules/
+.next/
+data/runs/
+data/last-run-results.json
+generated-tests/
+test-results/
+playwright-report/
+.env
+.env.local
+*.tsbuildinfo

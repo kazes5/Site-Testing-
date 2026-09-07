@@ -1,0 +1,295 @@
+"use client";
+
+import { useState } from "react";
+import type { PageRecord, Sitemap, TestPlan, TestCase } from "@/lib/types";
+
+type Tab = "plan" | "files" | "results";
+
+export default function Home() {
+  const [url, setUrl] = useState("");
+  const [maxPages, setMaxPages] = useState(15);
+  const [maxDepth, setMaxDepth] = useState(2);
+
+  const [exploring, setExploring] = useState(false);
+  const [pages, setPages] = useState<PageRecord[]>([]);
+  const [sitemap, setSitemap] = useState<Sitemap | null>(null);
+
+  const [analyzing, setAnalyzing] = useState(false);
+  const [plan, setPlan] = useState<TestPlan | null>(null);
+
+  const [tab, setTab] = useState<Tab>("plan");
+  const [generatedFiles, setGeneratedFiles] = useState<{ filePath: string; testCount: number }[]>([]);
+  const [running, setRunning] = useState(false);
+  const [results, setResults] = useState<{ title: string; file: string; status: string }[]>([]);
+
+  async function startExplore() {
+    if (!url) return;
+    setExploring(true);
+    setPages([]);
+    setSitemap(null);
+    setPlan(null);
+    setGeneratedFiles([]);
+    setResults([]);
+
+    const res = await fetch("/api/explore", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, maxPages, maxDepth }),
+    });
+    if (!res.body) {
+      setExploring(false);
+      return;
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const chunks = buffer.split("\n\n");
+      buffer = chunks.pop() ?? "";
+      for (const chunk of chunks) {
+        const line = chunk.replace(/^data: /, "").trim();
+        if (!line) continue;
+        const event = JSON.parse(line);
+        if (event.type === "page_captured") {
+          setPages((prev) => [...prev, event.page]);
+        } else if (event.type === "done") {
+          setSitemap(event.sitemap);
+        }
+      }
+    }
+    setExploring(false);
+  }
+
+  async function runAnalysis() {
+    if (!sitemap) return;
+    setAnalyzing(true);
+    const res = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ runId: sitemap.runId }),
+    });
+    const data = await res.json();
+    setPlan(data);
+    setAnalyzing(false);
+    setTab("plan");
+  }
+
+  function toggleCase(pageId: string, componentIdx: number, tcId: string) {
+    if (!plan) return;
+    setPlan({
+      ...plan,
+      pages: plan.pages.map((p) =>
+        p.pageId !== pageId
+          ? p
+          : {
+              ...p,
+              components: p.components.map((c, i) =>
+                i !== componentIdx
+                  ? c
+                  : {
+                      ...c,
+                      testCases: c.testCases.map((tc) =>
+                        tc.id !== tcId ? tc : { ...tc, included: !tc.included }
+                      ),
+                    }
+              ),
+            }
+      ),
+    });
+  }
+
+  async function generateTests() {
+    if (!sitemap || !plan) return;
+    const res = await fetch("/api/generate-tests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ runId: sitemap.runId, plan }),
+    });
+    const data = await res.json();
+    setGeneratedFiles(data.files ?? []);
+    setTab("files");
+  }
+
+  async function runTests() {
+    setRunning(true);
+    const res = await fetch("/api/run-tests", { method: "POST" });
+    const data = await res.json();
+    setResults(data.results ?? []);
+    setRunning(false);
+    setTab("results");
+  }
+
+  return (
+    <div className="app-shell">
+      <div className="masthead">
+        <h1>Site Explorer</h1>
+        <span className="tag">explore → plan → generate → run</span>
+      </div>
+
+      <section className="panel">
+        <h2>1. Explore a site</h2>
+        <div className="form-row">
+          <div className="field">
+            <label>URL</label>
+            <input
+              className="url-input"
+              placeholder="https://example.com"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              disabled={exploring}
+            />
+          </div>
+          <div className="field">
+            <label>Max pages</label>
+            <input
+              type="number"
+              value={maxPages}
+              onChange={(e) => setMaxPages(Number(e.target.value))}
+              disabled={exploring}
+            />
+          </div>
+          <div className="field">
+            <label>Max depth</label>
+            <input
+              type="number"
+              value={maxDepth}
+              onChange={(e) => setMaxDepth(Number(e.target.value))}
+              disabled={exploring}
+            />
+          </div>
+          <button className="primary" onClick={startExplore} disabled={exploring || !url}>
+            {exploring ? "Exploring…" : "Explore"}
+          </button>
+          {exploring && (
+            <span className="status-live">
+              <span className="dot" /> browser window is open — watch it navigate
+            </span>
+          )}
+        </div>
+      </section>
+
+      {(pages.length > 0 || exploring) && (
+        <section className="panel">
+          <h2>Sitemap ({pages.length}{sitemap ? "" : "…"})</h2>
+          <div className="sitemap-grid">
+            {pages.map((p) => (
+              <div className="page-card" key={p.id}>
+                <img src={`/api/screenshot?path=${encodeURIComponent(p.screenshotPath)}`} alt={p.title} />
+                <div className="meta">
+                  <div className="title">{p.title || p.id}</div>
+                  <div className="url">{p.url}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          {sitemap && !plan && (
+            <div style={{ marginTop: 16 }}>
+              <button className="primary" onClick={runAnalysis} disabled={analyzing}>
+                {analyzing ? "Analyzing pages…" : "2. Generate test plan"}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {plan && (
+        <section className="panel">
+          <div className="tabs">
+            <button className={tab === "plan" ? "active" : ""} onClick={() => setTab("plan")}>Test Plan</button>
+            <button className={tab === "files" ? "active" : ""} onClick={() => setTab("files")}>Generated Tests</button>
+            <button className={tab === "results" ? "active" : ""} onClick={() => setTab("results")}>Results</button>
+          </div>
+
+          {tab === "plan" && (
+            <div>
+              <table className="plan-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 24 }}></th>
+                    <th>Component / Test case</th>
+                    <th style={{ width: 90 }}>Type</th>
+                    <th style={{ width: 70 }}>Priority</th>
+                    <th>Expected result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plan.pages.map((pp) => (
+                    <>
+                      <tr className="page-divider" key={pp.pageId}>
+                        <td colSpan={5}>{pp.url}</td>
+                      </tr>
+                      {pp.components.map((c, ci) => (
+                        <>
+                          {c.testCases.map((tc: TestCase) => (
+                            <tr key={tc.id}>
+                              <td>
+                                <input
+                                  type="checkbox"
+                                  checked={tc.included}
+                                  onChange={() => toggleCase(pp.pageId, ci, tc.id)}
+                                />
+                              </td>
+                              <td>
+                                <strong>{c.name}</strong> — {tc.description}
+                              </td>
+                              <td><span className={`badge ${tc.type}`}>{tc.type}</span></td>
+                              <td><span className={`badge ${tc.priority}`}>{tc.priority}</span></td>
+                              <td>{tc.expectedResult}</td>
+                            </tr>
+                          ))}
+                        </>
+                      ))}
+                    </>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ marginTop: 16 }}>
+                <button className="primary" onClick={generateTests}>3. Generate Playwright tests</button>
+              </div>
+            </div>
+          )}
+
+          {tab === "files" && (
+            <div>
+              {generatedFiles.length === 0 ? (
+                <p className="empty-hint">No files generated yet — approve the plan and click "Generate Playwright tests".</p>
+              ) : (
+                <>
+                  <ul>
+                    {generatedFiles.map((f) => (
+                      <li key={f.filePath} style={{ marginBottom: 6 }}>
+                        <code className="filepath">{f.filePath}</code> — {f.testCount} test(s)
+                      </li>
+                    ))}
+                  </ul>
+                  <button className="primary" onClick={runTests} disabled={running}>
+                    {running ? "Running…" : "4. Run tests"}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {tab === "results" && (
+            <div>
+              {results.length === 0 ? (
+                <p className="empty-hint">No results yet — run the generated tests.</p>
+              ) : (
+                results.map((r, i) => (
+                  <div className="results-row" key={i}>
+                    <span>{r.title}</span>
+                    <span className={`status ${r.status}`}>{r.status.toUpperCase()}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
