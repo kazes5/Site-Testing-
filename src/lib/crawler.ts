@@ -179,7 +179,11 @@ export async function crawlSite(
   onEvent: (event: ExploreEvent) => void
 ): Promise<Sitemap> {
   const { seedUrl, maxPages, maxDepth, includePatterns, excludePatterns, runDir } = opts;
-  const origin = new URL(seedUrl).origin;
+  // Reassigned once the seed page loads, in case it redirects across a "same site" boundary
+  // origin comparison wouldn't otherwise treat as equal (e.g. bare domain -> www subdomain,
+  // http -> https). Without this, every link on the redirected page reads as cross-origin,
+  // extractLinks returns nothing, and the crawl silently stops after one page.
+  let origin = new URL(seedUrl).origin;
   const screenshotsDir = path.join(runDir, "screenshots");
   fs.mkdirSync(screenshotsDir, { recursive: true });
 
@@ -202,6 +206,9 @@ export async function crawlSite(
 
       try {
         const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
+        if (depth === 0) {
+          origin = new URL(page.url()).origin;
+        }
         await page.waitForTimeout(500); // let animations/lazy content settle a beat
 
         if (await dismissCookieBanner(page)) {
