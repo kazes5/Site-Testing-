@@ -20,6 +20,11 @@ export async function POST() {
 
   const report = JSON.parse(fs.readFileSync(reportPath, "utf-8"));
 
+  if (report.errors?.length) {
+    const messages = report.errors.map((e: any) => e.message ?? String(e));
+    return NextResponse.json({ error: "Playwright failed to load test files", details: messages }, { status: 500 });
+  }
+
   const results = (report.suites ?? []).flatMap((suite: any) =>
     (suite.specs ?? []).map((spec: any) => ({
       title: spec.title,

@@ -3,7 +3,11 @@ import path from "path";
 import { PagePlan, Sitemap, TestCase, TestPlan } from "./types";
 
 function tsStringEscape(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
+  return s
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(/`/g, "\\`")
+    .replace(/\$\{/g, "\\${");
 }
 
 // Best-effort translation of a human-readable step into a Playwright action,
@@ -12,10 +16,12 @@ function stepToCode(step: string, pageId: string): string {
   const lower = step.toLowerCase();
   if (lower.startsWith("click")) {
     const label = step.match(/'([^']+)'|"([^"]+)"/)?.[0]?.replace(/['"]/g, "");
+    // .first() because pages commonly repeat the same link/button text in nav, body,
+    // and footer — Playwright's strict mode otherwise throws on the ambiguous match.
     return label
       ? `  await page.getByRole('button', { name: '${tsStringEscape(label)}' }).or(page.getByRole('link', { name: '${tsStringEscape(
           label
-        )}' })).click();`
+        )}' })).first().click();`
       : `  // TODO: manual locator needed — "${tsStringEscape(step)}"`;
   }
   if (lower.startsWith("fill")) {
@@ -23,7 +29,7 @@ function stepToCode(step: string, pageId: string): string {
     return field
       ? `  await page.getByLabel('${tsStringEscape(field)}').or(page.getByPlaceholder('${tsStringEscape(
           field
-        )}')).fill('test value');`
+        )}')).first().fill('test value');`
       : `  // TODO: manual locator needed — "${tsStringEscape(step)}"`;
   }
   return `  // Step: ${tsStringEscape(step)}`;
@@ -78,13 +84,29 @@ export function generateTestsForPage(
   return { filePath, testCount: included.length };
 }
 
+// Matches playwright.config.ts's snapshotPathTemplate: "{testDir}/{testFileName}-snapshots/{arg}{ext}".
+function promoteScreenshotAsBaseline(pageId: string, screenshotPath: string, outDir: string) {
+  const snapshotDir = path.join(outDir, `${pageId}.spec.ts-snapshots`);
+  fs.mkdirSync(snapshotDir, { recursive: true });
+  fs.copyFileSync(screenshotPath, path.join(snapshotDir, `${pageId}.png`));
+}
+
 export function generateAllTests(
   plan: TestPlan,
   sitemap: Sitemap,
   outDir: string
 ): { filePath: string; testCount: number }[] {
-  const urlByPageId = new Map(sitemap.pages.map((p) => [p.id, p.url]));
+  const pageById = new Map(sitemap.pages.map((p) => [p.id, p]));
   return plan.pages
     .filter((pp) => pp.components.some((c) => c.testCases.some((tc) => tc.included)))
-    .map((pp) => generateTestsForPage(pp, urlByPageId.get(pp.pageId) ?? pp.url, outDir));
+    .map((pp) => {
+      const sitemapPage = pageById.get(pp.pageId);
+      const hasVisualCase = pp.components.some((c) =>
+        c.testCases.some((tc) => tc.included && tc.type === "visual")
+      );
+      if (hasVisualCase && sitemapPage) {
+        promoteScreenshotAsBaseline(pp.pageId, sitemapPage.screenshotPath, outDir);
+      }
+      return generateTestsForPage(pp, sitemapPage?.url ?? pp.url, outDir);
+    });
 }

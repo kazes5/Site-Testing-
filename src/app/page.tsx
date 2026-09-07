@@ -22,6 +22,7 @@ export default function Home() {
   const [generatedFiles, setGeneratedFiles] = useState<{ filePath: string; testCount: number }[]>([]);
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<{ title: string; file: string; status: string }[]>([]);
+  const [runError, setRunError] = useState<string | null>(null);
 
   async function startExplore() {
     if (!url) return;
@@ -120,9 +121,15 @@ export default function Home() {
 
   async function runTests() {
     setRunning(true);
+    setRunError(null);
     const res = await fetch("/api/run-tests", { method: "POST" });
     const data = await res.json();
-    setResults(data.results ?? []);
+    if (!res.ok) {
+      setRunError([data.error, ...(data.details ?? [])].filter(Boolean).join("\n\n"));
+      setResults([]);
+    } else {
+      setResults(data.results ?? []);
+    }
     setRunning(false);
     setTab("results");
   }
@@ -300,7 +307,9 @@ export default function Home() {
 
           {tab === "results" && (
             <div>
-              {results.length === 0 ? (
+              {runError ? (
+                <pre style={{ color: "#c0392b", whiteSpace: "pre-wrap" }}>{runError}</pre>
+              ) : results.length === 0 ? (
                 <p className="empty-hint">No results yet — run the generated tests.</p>
               ) : (
                 results.map((r, i) => (
