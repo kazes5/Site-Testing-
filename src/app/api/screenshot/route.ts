@@ -6,11 +6,13 @@ export async function GET(req: NextRequest) {
   const filePath = req.nextUrl.searchParams.get("path");
   if (!filePath) return NextResponse.json({ error: "Missing path" }, { status: 400 });
 
-  const runsRoot = path.join(process.cwd(), "data", "runs");
+  // Crawl screenshots live under data/runs/; Playwright's own failure screenshots
+  // (screenshot: "only-on-failure" in playwright.config.ts) live under test-results/.
+  // Only ever serve files inside one of these two roots — no arbitrary filesystem reads.
+  const allowedRoots = [path.join(process.cwd(), "data", "runs"), path.join(process.cwd(), "test-results")];
   const resolved = path.resolve(filePath);
 
-  // Only ever serve files that live inside data/runs — no arbitrary filesystem reads.
-  if (!resolved.startsWith(runsRoot)) {
+  if (!allowedRoots.some((root) => resolved.startsWith(root))) {
     return NextResponse.json({ error: "Invalid path" }, { status: 403 });
   }
   if (!fs.existsSync(resolved)) {
