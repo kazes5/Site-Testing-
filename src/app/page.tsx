@@ -122,13 +122,20 @@ export default function Home() {
   async function runTests() {
     setRunning(true);
     setRunError(null);
-    const res = await fetch("/api/run-tests", { method: "POST" });
-    const data = await res.json();
-    if (!res.ok) {
-      setRunError([data.error, ...(data.details ?? [])].filter(Boolean).join("\n\n"));
+    try {
+      const res = await fetch("/api/run-tests", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setRunError([data.error, ...(data.details ?? [])].filter(Boolean).join("\n\n"));
+        setResults([]);
+      } else {
+        setResults(data.results ?? []);
+      }
+    } catch (err: any) {
+      // e.g. the connection dropped mid-run — surface it instead of silently
+      // leaving the results tab looking like nothing happened.
+      setRunError(`Request failed: ${err?.message ?? String(err)}`);
       setResults([]);
-    } else {
-      setResults(data.results ?? []);
     }
     setRunning(false);
     setTab("results");

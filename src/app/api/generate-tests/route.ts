@@ -19,6 +19,12 @@ export async function POST(req: NextRequest) {
   fs.writeFileSync(path.join(runDir, "test-plan.json"), JSON.stringify(plan, null, 2));
 
   const outDir = path.join(process.cwd(), "generated-tests");
+  // generated-tests/ is a single flat directory shared across every run. Without clearing
+  // it first, spec files from a previous (possibly unrelated) site's run just accumulate
+  // alongside the new ones, and "Run tests" executes all of them together — e.g. running
+  // a fresh crawl of site B while site A's old specs are still sitting there means the
+  // results mix both sites' tests indiscriminately.
+  fs.rmSync(outDir, { recursive: true, force: true });
   const written = generateAllTests(plan, sitemap, outDir);
 
   return NextResponse.json({ files: written.map((w) => ({ ...w, filePath: path.relative(process.cwd(), w.filePath) })) });
