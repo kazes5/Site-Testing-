@@ -1,9 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import type { PageRecord, Sitemap, TestPlan, TestCase } from "@/lib/types";
+import type { PageRecord, Sitemap, TestPlan, TestCase, TestResult } from "@/lib/types";
 
 type Tab = "plan" | "files" | "results";
+
+// Page -> Component -> ordered test results, for the grouped drill-down view.
+function groupResults(results: TestResult[]): Map<string, Map<string, TestResult[]>> {
+  const byPage = new Map<string, Map<string, TestResult[]>>();
+  for (const r of results) {
+    const pageKey = r.pageUrl || r.pageId;
+    if (!byPage.has(pageKey)) byPage.set(pageKey, new Map());
+    const byComponent = byPage.get(pageKey)!;
+    if (!byComponent.has(r.componentName)) byComponent.set(r.componentName, []);
+    byComponent.get(r.componentName)!.push(r);
+  }
+  return byPage;
+}
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -21,7 +34,7 @@ export default function Home() {
   const [tab, setTab] = useState<Tab>("plan");
   const [generatedFiles, setGeneratedFiles] = useState<{ filePath: string; testCount: number }[]>([]);
   const [running, setRunning] = useState(false);
-  const [results, setResults] = useState<{ title: string; file: string; status: string }[]>([]);
+  const [results, setResults] = useState<TestResult[]>([]);
   const [runError, setRunError] = useState<string | null>(null);
 
   async function startExplore() {
@@ -123,7 +136,11 @@ export default function Home() {
     setRunning(true);
     setRunError(null);
     try {
-      const res = await fetch("/api/run-tests", { method: "POST" });
+      const res = await fetch("/api/run-tests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ runId: sitemap?.runId }),
+      });
       const data = await res.json();
       if (!res.ok) {
         setRunError([data.error, ...(data.details ?? [])].filter(Boolean).join("\n\n"));
@@ -319,12 +336,61 @@ export default function Home() {
               ) : results.length === 0 ? (
                 <p className="empty-hint">No results yet — run the generated tests.</p>
               ) : (
-                results.map((r, i) => (
-                  <div className="results-row" key={i}>
-                    <span>{r.title}</span>
-                    <span className={`status ${r.status}`}>{r.status.toUpperCase()}</span>
-                  </div>
-                ))
+                <>
+                  <p className="empty-hint">
+                    {results.filter((r) => r.status === "passed").length} passed,{" "}
+                    {results.filter((r) => r.status !== "passed").length} failed — expand a row for
+                    step-by-step detail
+                  </p>
+                  {Array.from(groupResults(results)).map(([pageUrl, byComponent]) => (
+                    <div className="result-page-group" key={pageUrl}>
+                      <div className="page-divider" style={{ fontWeight: 650, padding: "8px 0" }}>
+                        {pageUrl}
+                      </div>
+                      {Array.from(byComponent).map(([componentName, rows]) => (
+                        <div key={componentName}>
+                          <div className="result-component-name">{componentName}</div>
+                          {rows.map((r) => (
+                            <details className="result-row" key={r.id}>
+                              <summary>
+                                <span className={`badge ${r.type}`}>{r.type}</span>
+                                <span className={`badge ${r.priority}`}>{r.priority}</span>
+                                <span className="desc">{r.description}</span>
+                                <span className="duration">{(r.duration / 1000).toFixed(1)}s</span>
+                                <span className={`status ${r.status}`}>{r.status.toUpperCase()}</span>
+                              </summary>
+                              <div className="result-detail">
+                                {r.steps.length > 0 && (
+                                  <ol className="step-list">
+                                    {r.steps.map((s, i) => (
+                                      <li key={i}>
+                                        <span className={`step-icon ${s.status}`}>
+                                          {s.status === "passed" ? "✓" : "✗"}
+                                        </span>
+                                        <span>
+                                          {s.title}
+                                          {s.errorMessage && <div className="step-error">{s.errorMessage}</div>}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ol>
+                                )}
+                                {r.errorMessage && <div className="test-error">{r.errorMessage}</div>}
+                                {r.screenshotPath && (
+                                  <img
+                                    className="failure-screenshot"
+                                    src={`/api/screenshot?path=${encodeURIComponent(r.screenshotPath)}`}
+                                    alt={`Failure screenshot for ${r.description}`}
+                                  />
+                                )}
+                              </div>
+                            </details>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </>
               )}
             </div>
           )}

@@ -11,36 +11,50 @@ function tsStringEscape(s: string): string {
 }
 
 // Best-effort translation of a human-readable step into a Playwright action,
-// using the real locators captured during the crawl when we can find a match.
-function stepToCode(step: string, pageId: string): string {
+// using the real locators captured during the crawl when we can find a match. Returns
+// the bare action line (no indentation, no test.step wrapper) — the caller wraps it.
+function stepToCode(step: string): string {
   const lower = step.toLowerCase();
   if (lower.startsWith("click")) {
     const label = step.match(/'([^']+)'|"([^"]+)"/)?.[0]?.replace(/['"]/g, "");
     // .first() because pages commonly repeat the same link/button text in nav, body,
     // and footer — Playwright's strict mode otherwise throws on the ambiguous match.
     return label
-      ? `  await page.getByRole('button', { name: '${tsStringEscape(label)}' }).or(page.getByRole('link', { name: '${tsStringEscape(
+      ? `await page.getByRole('button', { name: '${tsStringEscape(label)}' }).or(page.getByRole('link', { name: '${tsStringEscape(
           label
         )}' })).first().click();`
-      : `  // TODO: manual locator needed — "${tsStringEscape(step)}"`;
+      : `// TODO: manual locator needed — "${tsStringEscape(step)}"`;
   }
   if (lower.startsWith("fill")) {
     const field = step.match(/'([^']+)'|"([^"]+)"/)?.[0]?.replace(/['"]/g, "");
     return field
-      ? `  await page.getByLabel('${tsStringEscape(field)}').or(page.getByPlaceholder('${tsStringEscape(
+      ? `await page.getByLabel('${tsStringEscape(field)}').or(page.getByPlaceholder('${tsStringEscape(
           field
         )}')).first().fill('test value');`
-      : `  // TODO: manual locator needed — "${tsStringEscape(step)}"`;
+      : `// TODO: manual locator needed — "${tsStringEscape(step)}"`;
   }
-  return `  // Step: ${tsStringEscape(step)}`;
+  return `// Step: ${tsStringEscape(step)}`;
 }
 
 function testCaseToBlock(tc: TestCase, pageId: string): string {
-  const lines = [`test('${tsStringEscape(tc.description)}', async ({ page }) => {`];
-  for (const step of tc.steps) lines.push(stepToCode(step, pageId));
+  // Tagged with the plan's test-case id so /api/run-tests can correlate Playwright's JSON
+  // report back to full plan context (page, component, priority, steps) for the results
+  // view — a bare pass/fail title on its own loses all of that.
+  const lines = [`test('${tsStringEscape(tc.description)}', { tag: '@${tc.id}' }, async ({ page }) => {`];
+
+  // Each human-readable step runs inside its own test.step() so the JSON report captures
+  // pass/fail down to the single-operation level, not just one verdict for the whole
+  // test case — lets the results view show exactly which step failed.
+  for (const step of tc.steps) {
+    lines.push(`  await test.step('${tsStringEscape(step)}', async () => {`);
+    lines.push(`    ${stepToCode(step)}`);
+    lines.push(`  });`);
+  }
 
   if (tc.type === "visual") {
-    lines.push(`  await expect(page).toHaveScreenshot('${pageId}.png', { fullPage: true });`);
+    lines.push(`  await test.step('Compare full-page screenshot to baseline', async () => {`);
+    lines.push(`    await expect(page).toHaveScreenshot('${pageId}.png', { fullPage: true });`);
+    lines.push(`  });`);
   } else {
     lines.push(`  // Expected: ${tsStringEscape(tc.expectedResult)}`);
   }
