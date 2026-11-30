@@ -1,8 +1,8 @@
 # Site Explorer v2: Site Mapping, Test Actions & Reports Plan
 
-> **Status:** proposal, nothing built yet. This builds on the v1 pipeline in `PLAN.md`
-> (Explore → AI plan → Review → Generate tests → Run tests). v1 is kept and becomes a few
-> of the actions below.
+> **Status:** plan approved for build, decisions recorded in §16. Nothing built yet. This
+> builds on the v1 pipeline in `PLAN.md` (Explore → AI plan → Review → Generate tests →
+> Run tests). v1 is kept and becomes a few of the actions below.
 
 ## 1. Goal
 
@@ -71,7 +71,7 @@ authenticated user, or both** (both is needed for auth checks). See §7.
 |---|---|---|---|---|
 | `headers` | **Headers & cookies** | 🟢 | discover | HTTPS everywhere, HSTS, CSP (present and not trivially `unsafe-inline *`), X-Frame-Options/frame-ancestors, X-Content-Type-Options, Referrer-Policy, and cookie `Secure`/`HttpOnly`/`SameSite`. It's passive, so it's allowed everywhere. |
 | `auth-checks` | **Auth checks** | 🔴 | discover with *both* anonymous and authenticated crawls | (a) Pages and API calls seen only when logged in are requested **logged-out**; anything other than a redirect to login, a 401 or a 403 is a finding. (b) With **two auth profiles** (user A, user B), user A's object URLs and API calls (IDs in path or query) are replayed with B's session; a successful response with A's data is a finding (IDOR). |
-| `injection` | **Injection & XSS** | 🔴 | extract (+ flows for API calls) | **With OWASP ZAP** (if `ZAP_API_URL` is configured): the browser is proxied through ZAP for a passive scan, then a ZAP active scan runs on the discovered URLs and forms, and the alerts are imported as findings. **Without ZAP**: built-in light checks run instead: a unique reflected-XSS marker payload per field (detects unescaped reflection or script execution) and SQL error-signature detection on `'`/`"` payloads. A **Burp** export (HAR + URL list) is offered for manual testing. |
+| `injection` | **Injection & XSS** | 🔴 | extract (+ flows for API calls) | **v2 uses built-in light checks only** (no Docker available): a unique, harmless reflected-XSS marker payload per field (detects unescaped reflection or script execution in a page we watch) and SQL error-signature detection on `'`/`"` payloads. A **Burp/ZAP export** (HAR + URL list) is offered for manual testing. *Later:* if `ZAP_API_URL` is configured (Docker, or a local ZAP desktop install), the browser is proxied through ZAP for a passive scan, then an active scan runs and the alerts are imported. |
 | `rate-limits` | **Rate limits** | 🔴 | extract | Sends N rapid attempts (default 20, max 100, per run confirmation) to the login form and other submit forms using **invalid** credentials/dummy data. Checks whether they're throttled (429, CAPTCHA, lockout message, increasing latency). |
 
 ### 2.6 Maintenance
@@ -358,6 +358,23 @@ the app reports and what CI runs.
    `Authorization` and `Set-Cookie` headers, and password field values are **redacted** in
    events, the graph, logs and the report. Dummy data only uses `example.com` addresses.
 
+### 6.1 No staging environment: production-safe defaults
+There's no staging copy, so every real target is treated as **production** unless you mark
+its host as `staging` or `demo` in Settings. On a production host:
+- 🟢 **passive** actions run normally (mapping, extract, smoke, links, a11y, performance, responsive pages, visual, headers, map-diff).
+- 🟡 **interactive** actions run in **read-only mode**:
+  - `flows` clicks links, buttons, tabs and modals, but **doesn't submit forms**. Forms are mapped, not exercised.
+  - `form-validation` runs only the **invalid** cases (empty, required, wrong format, boundaries). Those are caught client-side, and the mutating-request guard aborts any request that does get through. Valid submits are disabled.
+  - `fuzz` types into fields and checks client-side behaviour, but any submit is aborted.
+  - `negative-paths` is limited to back, refresh and expired session on read-only flows.
+  - `flow-tests` runs only flows that contain no submit edges.
+- 🔴 **intrusive** actions (`injection`, `rate-limits`, and the IDOR part of `auth-checks`) are **blocked on production hosts**. They're only available on hosts marked `staging`/`demo` *and* on the approved targets list. The logged-out half of `auth-checks` (plain GETs) is treated as 🟢 and allowed.
+- Full interactive and intrusive behaviour is developed and verified against the **local
+  fixture app** (§14) and a **public test demo** (ParaBank, which is built to be tested),
+  marked `demo`.
+
+When the target is production, the report states it and lists which checks ran in read-only mode or were blocked.
+
 **Known limits** (also printed in every report): fully automatic mapping misses pages that
 need real data, multi-step flows with business conditions, and hidden states (feature flags,
 time-based UI). Auto-generated flows show what the app *does*, not what it *should* do, so
@@ -500,7 +517,17 @@ Built from `report.json`, which is the single source for every format.
 - **Map:** JSON / Mermaid / DOT.
 - **Suite:** zip.
 
-A **summary-only** toggle hides selectors and rule IDs for a non-technical audience.
+**Two editions of the same report** (decided: the audience is both):
+- **Client edition:** plain language, no selectors or rule IDs. Every rule has a
+  `plainTitle`, a one-paragraph *what this means / why it matters* text and a business-impact
+  line, stored with the rule definition. It has scores, the top issues, before/after
+  (map-diff) and a prioritized action list. Optional branding is set per report: client
+  name, logo, "prepared by", and an intro paragraph.
+- **Technical edition:** everything. Selectors, rule IDs, redacted requests, steps, stack
+  traces, the per-page appendix and the suite export link.
+
+Both are generated from the same `report.json` and are available in HTML and PDF. The
+in-app report view has an edition switch. CSV/JSON exports are technical only.
 
 ---
 
@@ -517,7 +544,12 @@ A **summary-only** toggle hides selectors and rule IDs for a non-technical audie
 | `zod` | request, LLM-output and settings validation |
 | `archiver` | suite.zip |
 | `vitest` (dev) | unit tests |
-| **OWASP ZAP** (optional, external, e.g. `docker run zaproxy/zap-stable` with the API enabled) | `injection` action, full mode |
+| ~~OWASP ZAP~~ | **Deferred** (no Docker now). `injection` uses built-in checks; ZAP integration goes to *Later*. |
+
+**LLM:** Anthropic is the default provider (`@anthropic-ai/sdk`, already a dependency;
+`ANTHROPIC_API_KEY`). OpenRouter stays an optional fallback through `OPENROUTER_API_KEY`, as in
+v1. The `feature/free-openrouter-default` branch won't be merged. The model ID lives in one
+config constant with an env override (`ANTHROPIC_MODEL`).
 
 ---
 
@@ -557,13 +589,19 @@ This follows the recommended order: cheap tests first (smoke, links, form valida
 - `a11y` (axe + keyboard pass), `performance` (Lighthouse), `responsive` (3 browsers × 3 sizes), `visual` (baselines + diffs).
 
 **Phase 6: Security**
-- `auth-checks` (logged-out + two-user IDOR), `injection` (built-in light checks, then ZAP integration, Burp export), `rate-limits`.
+- `auth-checks`: the logged-out part runs on any host with an auth profile. Two-user IDOR
+  is on `demo`/`staging` hosts only, and needs two accounts (fixture app + ParaBank, which
+  allows free signups).
+- `injection`: built-in light checks + HAR/URL-list export.
+- `rate-limits`: `demo`/`staging` hosts only.
 
 **Phase 7: Maintenance & polish**
 - `map-diff` + findings diff + compare view.
 - "Regression check after deploy" preset, design pass, performance tuning (parallel browser-free work).
 
-**Later:** scheduled re-crawls after deploys (webhook trigger), multi-user hosting (real queue + DB + auth), CI GitHub Action wrapping the CLI.
+**Later:** OWASP ZAP integration (once Docker or a local ZAP install is available),
+scheduled re-crawls after deploys (webhook trigger), and a CI GitHub Action wrapping the
+CLI. Multi-user hosting is out of scope (decided: local single-user tool).
 
 ---
 
@@ -594,9 +632,11 @@ This follows the recommended order: cheap tests first (smoke, links, form valida
   4. check that the Delete button was never clicked
   5. open the report and download the PDF and suite.zip
   6. run the exported suite
-- **Real-world smoke:** each phase is checked against a permitted public demo app before it's
-  closed. ParaBank is a demo bank built for testing; you already have a `paraBank` repo. The
-  v1 reference sites are used only for 🟢 passive actions.
+- **Real-world smoke:** with no staging environment, 🟡/🔴 behaviour is verified only
+  against the fixture app and **ParaBank** (a public demo bank built for testing; you
+  already have a `paraBank` repo). Real production sites, including the v1 reference sites,
+  get 🟢 passive actions and 🟡 read-only mode (§6.1) only. Each phase is closed only after
+  a run against a production site shows that **zero** mutating requests went out.
 
 ---
 
@@ -614,10 +654,17 @@ This follows the recommended order: cheap tests first (smoke, links, form valida
 
 ---
 
-## 16. Open questions
+## 16. Decisions
 
-1. **Report audience:** technical, client-facing, or both (summary-only toggle planned)?
-2. **Deployment:** stays a local single-user tool? Hosting changes Phase 0 (queue, DB, app auth).
-3. **Targets:** do you have a **staging URL** and **two test accounts** for the flow, auth and IDOR work? Which site should we use first?
-4. **ZAP:** is Docker available where this runs (for full `injection` mode), or should we start with the built-in light checks only?
-5. **LLM default:** Anthropic or OpenRouter? (`feature/free-openrouter-default` is unmerged.) The LLM is optional everywhere except `ai-plan`.
+| # | Question | Decision | Effect on the plan |
+|---|---|---|---|
+| 1 | Report audience | **Both** | Client and technical editions from one `report.json` (§11) |
+| 2 | Deployment | **Local, single user** | In-process RunManager, JSON on disk, no app login, no DB or queue |
+| 3 | Staging environment | **None** | Production-safe defaults: read-only 🟡, 🔴 blocked on production; full behaviour verified on the fixture app + ParaBank (§6.1, §14) |
+| 4 | Docker / ZAP | **Not available now** | `injection` uses built-in light checks + HAR export; ZAP moved to *Later* (§2.5, §12) |
+| 5 | LLM provider | **Anthropic** | Anthropic default, OpenRouter optional fallback; the free-OpenRouter branch isn't merged (§12) |
+
+**Still open (not blocking Phase 0–3):**
+- **Test accounts** on your real sites: needed only for logged-in mapping there (Phase 4).
+  ParaBank signups cover development.
+- **First real target site** for passive runs: the v1 reference sites are used by default.
