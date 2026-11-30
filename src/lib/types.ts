@@ -69,12 +69,13 @@ export interface TestResult {
   status: "passed" | "failed" | "timedOut" | "skipped" | "interrupted";
   duration: number;
   errorMessage?: string;
-  screenshotPath?: string; // absolute path; serve via /api/screenshot?path=
+  screenshotPath?: string; // relative to the run folder; serve via /api/runs/<runId>/files/<path>
   steps: { title: string; status: "passed" | "failed"; errorMessage?: string }[];
 }
 
 // SSE event shapes sent from /api/explore to the browser
 export type ExploreEvent =
+  | { type: "run_started"; runId: string }
   | { type: "page_found"; url: string; depth: number }
   | { type: "cookie_banner_dismissed"; url: string }
   | { type: "page_captured"; page: PageRecord }

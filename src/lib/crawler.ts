@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { ElementRecord, PageRecord, Sitemap, ExploreEvent } from "./types";
 import { dismissCookieBanner } from "./cookieBanner";
+import type { PageCollector } from "./actions/types";
 
 export interface CrawlOptions {
   seedUrl: string;
@@ -11,6 +12,10 @@ export interface CrawlOptions {
   includePatterns?: string[]; // substrings; if set, only matching paths are queued
   excludePatterns?: string[]; // substrings; matching paths are skipped
   runDir: string; // where to write screenshots + sitemap.json
+  headless?: boolean; // default true; false = "Watch" mode with a visible browser window
+  delayMs?: number; // politeness delay between page loads
+  collectors?: PageCollector[]; // per-page checks that share this crawl's page visits
+  signal?: AbortSignal; // stops the crawl between pages (run cancelled)
 }
 
 function slugify(url: string): string {
@@ -134,6 +139,7 @@ export async function crawlSite(
   onEvent: (event: ExploreEvent) => void
 ): Promise<Sitemap> {
   const { seedUrl, maxPages, maxDepth, includePatterns, excludePatterns, runDir } = opts;
+  const collectors = opts.collectors ?? [];
   // Reassigned once the seed page loads, in case it redirects across a "same site" boundary
   // origin comparison wouldn't otherwise treat as equal (e.g. bare domain -> www subdomain,
   // http -> https). Without this, every link on the redirected page reads as cross-origin,
@@ -142,8 +148,8 @@ export async function crawlSite(
   const screenshotsDir = path.join(runDir, "screenshots");
   fs.mkdirSync(screenshotsDir, { recursive: true });
 
-  // headless: false — the whole point is a visible browser the user can watch.
-  const browser = await chromium.launch({ headless: false });
+  // Headless by default; "Watch" mode (headless: false) keeps v1's visible browser window.
+  const browser = await chromium.launch({ headless: opts.headless ?? true });
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
 
@@ -153,6 +159,7 @@ export async function crawlSite(
 
   try {
     while (queue.length > 0 && pages.length < maxPages) {
+      if (opts.signal?.aborted) break;
       const { url, depth } = queue.shift()!;
       if (visited.has(url) || depth > maxDepth) continue;
       if (!matchesFilters(url, includePatterns, excludePatterns)) continue;
@@ -160,6 +167,9 @@ export async function crawlSite(
       onEvent({ type: "page_found", url, depth });
 
       try {
+        if (opts.delayMs && pages.length > 0) await page.waitForTimeout(opts.delayMs);
+        const pageCtx = { url, depth, pageId: slugify(url) };
+        for (const c of collectors) await c.beforeNavigate?.(page, pageCtx);
         const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
         if (depth === 0) {
           origin = new URL(page.url()).origin;
@@ -189,6 +199,7 @@ export async function crawlSite(
           elements,
           links,
         };
+        for (const c of collectors) await c.afterLoad(page, pageCtx);
         pages.push(record);
         onEvent({ type: "page_captured", page: record });
 

@@ -92,6 +92,7 @@ body {
   min-width: 120px;
 }
 .field input.url-input { min-width: 360px; }
+.watch-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-dim); align-self: center; }
 
 button.primary {
   background: var(--ink);

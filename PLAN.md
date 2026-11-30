@@ -1,5 +1,8 @@
 # Site Explorer & Test Plan Generator — Plan
 
+> v1 plan, kept for reference. v2 (selectable actions, live progress, reports, headless by
+> default with an optional Watch mode, per-run folders) is in `PLAN_V2.md`.
+
 ## Goal
 A local desktop-style web app where a user submits a URL, watches a **visible**
 (non-headless) browser explore the site page by page, gets an editable

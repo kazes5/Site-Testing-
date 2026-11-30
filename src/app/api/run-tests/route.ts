@@ -4,6 +4,7 @@ import { promisify } from "util";
 import fs from "fs";
 import path from "path";
 import { TestPlan, TestResult } from "@/lib/types";
+import { isValidRunId, resolveInside, runDir as runDirFor } from "@/lib/runs/paths";
 
 const execFileAsync = promisify(execFile);
 
@@ -20,15 +21,37 @@ type PlanMeta = {
 };
 
 export async function POST(req: NextRequest) {
-  const { runId } = await req.json().catch(() => ({ runId: undefined as string | undefined }));
+  const body = await req.json().catch(() => ({}));
+  const runId: string | undefined = body.runId;
+  const watch: boolean = !!body.watch;
+  if (!isValidRunId(runId)) return NextResponse.json({ error: "Missing or invalid runId" }, { status: 400 });
+
+  // Everything for this run stays in its own folder: specs, JSON report, failure artifacts.
+  const runDir = runDirFor(runId);
+  const testDir = path.join(runDir, "generated-tests");
+  const reportPath = path.join(runDir, "test-report.json");
+  const outputDir = path.join(runDir, "test-results");
+  if (!fs.existsSync(testDir)) {
+    return NextResponse.json({ error: "No generated tests for this run — generate them first" }, { status: 404 });
+  }
+  fs.rmSync(reportPath, { force: true });
+  fs.rmSync(outputDir, { recursive: true, force: true });
 
   try {
-    await execFileAsync("npx", ["playwright", "test"], { cwd: process.cwd() });
+    await execFileAsync("npx", ["playwright", "test"], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        SE_TEST_DIR: testDir,
+        SE_RESULTS_FILE: reportPath,
+        SE_OUTPUT_DIR: outputDir,
+        SE_HEADED: watch ? "1" : "",
+      },
+    });
   } catch {
     // playwright exits non-zero on test failures; that's fine, we read the JSON report either way
   }
 
-  const reportPath = path.join(process.cwd(), "data", "last-run-results.json");
   if (!fs.existsSync(reportPath)) {
     return NextResponse.json({ error: "No test report produced" }, { status: 500 });
   }
@@ -44,8 +67,8 @@ export async function POST(req: NextRequest) {
   // generated test (see testGenerator.ts), so results carry full page/component/priority
   // context instead of a bare pass/fail title.
   const planById = new Map<string, PlanMeta>();
-  if (runId) {
-    const planPath = path.join(process.cwd(), "data", "runs", runId, "test-plan.json");
+  {
+    const planPath = path.join(runDir, "test-plan.json");
     if (fs.existsSync(planPath)) {
       const plan: TestPlan = JSON.parse(fs.readFileSync(planPath, "utf-8"));
       for (const page of plan.pages) {
@@ -89,7 +112,11 @@ export async function POST(req: NextRequest) {
         status: last?.status ?? (spec.ok ? "passed" : "failed"),
         duration: last?.duration ?? 0,
         errorMessage: last?.error?.message ? stripAnsi(last.error.message) : undefined,
-        screenshotPath: screenshotAttachment?.path,
+        // Served via /api/runs/<runId>/files/<path>, so only paths inside the run folder are kept.
+        screenshotPath:
+          screenshotAttachment?.path && resolveInside(runDir, path.relative(runDir, screenshotAttachment.path))
+            ? path.relative(runDir, screenshotAttachment.path).split(path.sep).join("/")
+            : undefined,
         steps: (last?.steps ?? []).map((s: any) => ({
           title: s.title,
           status: s.error ? "failed" : "passed",

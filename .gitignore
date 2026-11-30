@@ -8,3 +8,7 @@ playwright-report/
 .env
 .env.local
 *.tsbuildinfo
+# v2: local settings and auth sessions (cookies) must never be committed
+data/settings.json
+data/auth/
+data/fixtures/

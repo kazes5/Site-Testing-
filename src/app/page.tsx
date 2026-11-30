@@ -22,6 +22,8 @@ export default function Home() {
   const [url, setUrl] = useState("");
   const [maxPages, setMaxPages] = useState(15);
   const [maxDepth, setMaxDepth] = useState(2);
+  const [watch, setWatch] = useState(false); // "Watch" mode: visible browser window
+  const [runId, setRunId] = useState<string | null>(null);
 
   const [exploring, setExploring] = useState(false);
   const [pages, setPages] = useState<PageRecord[]>([]);
@@ -40,6 +42,7 @@ export default function Home() {
   async function startExplore() {
     if (!url) return;
     setExploring(true);
+    setRunId(null);
     setPages([]);
     setSitemap(null);
     setCookieDismissals([]);
@@ -50,7 +53,7 @@ export default function Home() {
     const res = await fetch("/api/explore", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, maxPages, maxDepth }),
+      body: JSON.stringify({ url, maxPages, maxDepth, watch }),
     });
     if (!res.body) {
       setExploring(false);
@@ -70,7 +73,9 @@ export default function Home() {
         const line = chunk.replace(/^data: /, "").trim();
         if (!line) continue;
         const event = JSON.parse(line);
-        if (event.type === "page_captured") {
+        if (event.type === "run_started") {
+          setRunId(event.runId);
+        } else if (event.type === "page_captured") {
           setPages((prev) => [...prev, event.page]);
         } else if (event.type === "cookie_banner_dismissed") {
           setCookieDismissals((prev) => [...prev, event.url]);
@@ -139,7 +144,7 @@ export default function Home() {
       const res = await fetch("/api/run-tests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ runId: sitemap?.runId }),
+        body: JSON.stringify({ runId: sitemap?.runId, watch }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -196,12 +201,17 @@ export default function Home() {
               disabled={exploring}
             />
           </div>
+          <label className="watch-toggle">
+            <input type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} disabled={exploring} />
+            Watch browser
+          </label>
           <button className="primary" onClick={startExplore} disabled={exploring || !url}>
             {exploring ? "Exploring…" : "Explore"}
           </button>
           {exploring && (
             <span className="status-live">
-              <span className="dot" /> browser window is open — watch it navigate
+              <span className="dot" />{" "}
+              {watch ? "browser window is open — watch it navigate" : "exploring in a headless browser…"}
             </span>
           )}
         </div>
@@ -218,7 +228,7 @@ export default function Home() {
           <div className="sitemap-grid">
             {pages.map((p) => (
               <div className="page-card" key={p.id}>
-                <img src={`/api/screenshot?path=${encodeURIComponent(p.screenshotPath)}`} alt={p.title} />
+                {runId && <img src={`/api/runs/${runId}/files/screenshots/${encodeURIComponent(p.id)}.png`} alt={p.title} />}
                 <div className="meta">
                   <div className="title">{p.title || p.id}</div>
                   <div className="url">{p.url}</div>
@@ -379,7 +389,10 @@ export default function Home() {
                                 {r.screenshotPath && (
                                   <img
                                     className="failure-screenshot"
-                                    src={`/api/screenshot?path=${encodeURIComponent(r.screenshotPath)}`}
+                                    src={`/api/runs/${sitemap?.runId}/files/${r.screenshotPath
+                                      .split("/")
+                                      .map(encodeURIComponent)
+                                      .join("/")}`}
                                     alt={`Failure screenshot for ${r.description}`}
                                   />
                                 )}

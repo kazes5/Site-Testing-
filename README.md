@@ -1,9 +1,10 @@
 # Site Explorer
 
-Give it a URL, watch a real (visible) browser explore the site, get an
-editable test plan, generate Playwright tests from it, and run them.
+Give it a URL, let a headless browser explore the site (or tick **Watch browser**
+to see it), get an editable test plan, generate Playwright tests from it, and run them.
 
-See `PLAN.md` for the full architecture and design rationale.
+See `PLAN.md` for the v1 architecture and `PLAN_V2.md` for the v2 plan (selectable
+actions, live progress, detailed reports) and its progress.
 
 ## Setup
 
@@ -20,8 +21,16 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000, paste a URL, click **Explore** — a real Chrome
-window will open and you'll watch it navigate the site.
+Open http://localhost:3000, paste a URL, click **Explore**. The crawl runs headless
+by default; tick **Watch browser** first to get a visible Chrome window (as in v1) for
+both the crawl and the test run.
+
+## Tests
+
+```bash
+npm run test:unit   # vitest: run engine, safety gate, guards, redaction, crawler hooks
+npm run typecheck
+```
 
 ## Flow
 
@@ -37,8 +46,11 @@ window will open and you'll watch it navigate the site.
 
 ## Notes
 
-- Runs entirely locally — data lives in `data/runs/<runId>/` as plain JSON
-  plus a `screenshots/` folder. No database.
+- Runs entirely locally — everything for a run lives in `data/runs/<runId>/`:
+  `sitemap.json`, `screenshots/`, `test-plan.json`, `generated-tests/`,
+  `test-report.json` and `test-results/`. No database, and no folder shared between runs.
+- Local settings (`data/settings.json`) and saved login sessions (`data/auth/`) are
+  gitignored.
 - Same-origin crawling only, no auth-gated flows — see `PLAN.md` for the
   full list of v1 scope cuts.
 - Visual test cases use Playwright's `toHaveScreenshot()`; run the suite

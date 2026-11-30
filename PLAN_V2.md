@@ -1,6 +1,6 @@
 # Site Explorer v2: Site Mapping, Test Actions & Reports Plan
 
-> **Status:** plan approved for build, decisions recorded in §16. Nothing built yet. This
+> **Status:** Phase 0 done (see §17), Phase 1 next. Decisions recorded in §16. This
 > builds on the v1 pipeline in `PLAN.md` (Explore → AI plan → Review → Generate tests →
 > Run tests). v1 is kept and becomes a few of the actions below.
 
@@ -371,7 +371,7 @@ its host as `staging` or `demo` in Settings. On a production host:
   - `negative-paths` is limited to back, refresh and expired session on read-only flows.
   - `flow-tests` runs only flows that contain no submit edges.
 - **Full interactive mode on request:** a per-run *"Allow form submissions on this site"*
-  opt-in lifts read-only mode. Valid form submits, fuzz submits and submit-containing flows
+  opt-in, confirmed by typing the hostname (as for intrusive tests), lifts read-only mode. Valid form submits, fuzz submits and submit-containing flows
   then run, still under the dangerous-action guard.
 - 🔴 **intrusive** actions (`injection`, `rate-limits`, and the IDOR part of `auth-checks`)
   are **off by default and run when you ask for them**, through the per-run opt-in and
@@ -693,3 +693,40 @@ CLI. Multi-user hosting is out of scope (decided: local single-user tool).
 - **Test accounts** on your real sites: needed only for logged-in mapping there (Phase 4).
   ParaBank signups cover development.
 - **First real target site** for passive runs: the v1 reference sites are used by default.
+
+---
+
+## 17. Progress
+
+### Phase 0: Foundation ✅
+| Item | Where | Notes |
+|---|---|---|
+| Run engine | `src/lib/runs/runManager.ts`, `index.ts` | zod-validated requests, safety gate, DAG resolve, FIFO queue (1 active run), sequential execution, dependency-failure skips, cancel (active, queued, at a gate), gate input, resume, restart recovery (`interrupted`), `globalThis` singleton |
+| Event log | `src/lib/runs/eventLog.ts` | `events.ndjson`, persisted before broadcast, `readSince(seq)` replay, subscribers, redaction on write, torn-line recovery |
+| Run storage | `src/lib/runs/runStore.ts`, `paths.ts` | atomic `run.json`, run-id validation, `resolveInside` path check, `SE_DATA_DIR` override |
+| Actions | `src/lib/actions/types.ts`, `registry.ts` | `ActionDefinition`, `PageCollector`, `ActionContext`, `Finding` (stable ids), summaries; resolver auto-adds prerequisites and rejects unknown ids and cycles; failing collectors are isolated |
+| Safety | `src/lib/safety/` | `gate.ts` (attestation, production read-only, per-run opt-ins + hostname confirmation), `guard.ts` (dangerous-action denylist, allowlist, per-element overrides), `requestGuard.ts` (mutating-request guard, service workers blocked), `redact.ts`, `settings.ts` (host labels, extra terms) |
+| Crawler hooks | `src/lib/crawler.ts` | headless by default, `collectors`, `signal` (cancel between pages), `delayMs` |
+| Per-run folders | `generate-tests`, `run-tests`, `playwright.config.ts` | specs, JSON report and failure artifacts under `data/runs/<runId>/`; config driven by `SE_TEST_DIR`, `SE_RESULTS_FILE`, `SE_OUTPUT_DIR`, `SE_HEADED` |
+| Files route | `src/app/api/runs/[runId]/files/[...path]` | replaces `/api/screenshot`; symlink-safe; sandbox CSP + nosniff |
+| v1 UI | `src/app/page.tsx` | **Watch browser** toggle; screenshots through the files route |
+| Tests | `tests/unit/` (`npm run test:unit`) | 40 tests, including real-browser checks of the request guard and crawler hooks |
+
+**Verified end to end** on the production build against a local site: explore (headless),
+screenshots through the files route, path-traversal attempts refused, and generate + run
+tests with all output in the run folder.
+
+**Notes from Phase 0:**
+- **Fixed a v1 bug.** The `Desktop Chrome` device preset's 1280×720 viewport silently
+  overrode the configured 1280×900, so visual tests could never match baselines on short
+  pages. The viewport is now re-applied after the preset.
+- **The request guard is deliberately not applied to the passive crawl.** Normal page
+  loads send background POSTs (GraphQL reads, analytics), as any visitor's browser does.
+  The guard wraps interactive actions from Phase 4 on. It can also abort same-origin POSTs
+  that are really reads (e.g. GraphQL queries) during interactive actions; Phase 4 will
+  add a per-site allowlist for read-only endpoints if real sites need it.
+- **Small tightening from the plan:** the form-submissions opt-in also needs the hostname
+  typed, the same as intrusive tests (§6.1 updated).
+- **The crawler spends about 5 s per page,** mostly in cookie-banner detection timeouts.
+  That makes the crawler test slow (~25 s). Worth tuning in Phase 1.
+

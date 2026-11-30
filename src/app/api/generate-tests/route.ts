@@ -3,12 +3,14 @@ import fs from "fs";
 import path from "path";
 import { generateAllTests } from "@/lib/testGenerator";
 import { Sitemap, TestPlan } from "@/lib/types";
+import { isValidRunId, runDir as runDirFor } from "@/lib/runs/paths";
 
 export async function POST(req: NextRequest) {
   const { runId, plan } = (await req.json()) as { runId: string; plan: TestPlan };
   if (!runId || !plan) return NextResponse.json({ error: "Missing runId or plan" }, { status: 400 });
+  if (!isValidRunId(runId)) return NextResponse.json({ error: "Invalid runId" }, { status: 400 });
 
-  const runDir = path.join(process.cwd(), "data", "runs", runId);
+  const runDir = runDirFor(runId);
   const sitemapPath = path.join(runDir, "sitemap.json");
   if (!fs.existsSync(sitemapPath)) {
     return NextResponse.json({ error: "sitemap.json not found for run" }, { status: 404 });
@@ -18,12 +20,9 @@ export async function POST(req: NextRequest) {
   // Persist the user's reviewed/edited plan (with included flags) back to disk.
   fs.writeFileSync(path.join(runDir, "test-plan.json"), JSON.stringify(plan, null, 2));
 
-  const outDir = path.join(process.cwd(), "generated-tests");
-  // generated-tests/ is a single flat directory shared across every run. Without clearing
-  // it first, spec files from a previous (possibly unrelated) site's run just accumulate
-  // alongside the new ones, and "Run tests" executes all of them together — e.g. running
-  // a fresh crawl of site B while site A's old specs are still sitting there means the
-  // results mix both sites' tests indiscriminately.
+  // Specs live inside the run's own folder, so one run's tests can never be executed
+  // alongside another's. Only this run's folder is cleared before regenerating.
+  const outDir = path.join(runDir, "generated-tests");
   fs.rmSync(outDir, { recursive: true, force: true });
   const written = generateAllTests(plan, sitemap, outDir);
 

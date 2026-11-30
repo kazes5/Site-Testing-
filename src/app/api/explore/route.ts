@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import path from "path";
+import { newRunId, runDir as runDirFor } from "@/lib/runs/paths";
 import { crawlSite } from "@/lib/crawler";
 import { ExploreEvent } from "@/lib/types";
 
@@ -7,14 +7,14 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const { url, maxPages = 20, maxDepth = 2, includePatterns, excludePatterns } = body;
+  const { url, maxPages = 20, maxDepth = 2, includePatterns, excludePatterns, watch = false } = body;
 
   if (!url || typeof url !== "string") {
     return new Response("Missing url", { status: 400 });
   }
 
-  const runId = `run-${Date.now()}`;
-  const runDir = path.join(process.cwd(), "data", "runs", runId);
+  const runId = newRunId();
+  const runDir = runDirFor(runId);
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -23,8 +23,12 @@ export async function POST(req: NextRequest) {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       };
 
+      send({ type: "run_started", runId });
       try {
-        await crawlSite({ seedUrl: url, maxPages, maxDepth, includePatterns, excludePatterns, runDir }, send);
+        await crawlSite(
+          { seedUrl: url, maxPages, maxDepth, includePatterns, excludePatterns, runDir, headless: !watch },
+          send
+        );
       } catch (err: any) {
         send({ type: "error", url, message: err?.message ?? String(err) });
       } finally {
