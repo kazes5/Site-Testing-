@@ -1,479 +1,623 @@
-# Site Explorer v2: Action Runner & Reports Plan
+# Site Explorer v2: Site Mapping, Test Actions & Reports Plan
 
-> **Status:** proposal, nothing built yet. This builds on the v1 pipeline described in
-> `PLAN.md` (Explore → Analyze → Review → Generate tests → Run tests). That pipeline works
-> and is kept. v2 wraps it in a general **"pick actions, run, watch, report"** model.
+> **Status:** proposal, nothing built yet. This builds on the v1 pipeline in `PLAN.md`
+> (Explore → AI plan → Review → Generate tests → Run tests). v1 is kept and becomes a few
+> of the actions below.
 
 ## 1. Goal
 
-A user enters a URL, **chooses which actions to run** from a catalog, **watches live
-progress** for every action, **browses the results** per action, and **gets a detailed
-report** (HTML in the app, plus PDF, JSON and CSV exports) covering everything that ran.
+A web app where the user:
+1. enters a URL (and optionally picks a saved **login session**),
+2. **chooses actions** from a catalog: mapping, functional, robustness, non-functional,
+   security and maintenance actions,
+3. **watches live progress** per action (pages found, flows explored, tests passing or failing),
+4. **browses results**: an interactive site/flow graph, findings tables, screenshots, test results,
+5. **gets a detailed report** (in-app HTML, plus PDF, JSON, CSV and the map as JSON, Mermaid and Graphviz) for everything that ran.
 
-### What changes from v1
-
-| v1 today | v2 |
-|---|---|
-| One fixed linear flow, driven step by step from one page (`src/app/page.tsx`, 401 lines of local state) | User picks any set of actions; dependencies are resolved for them |
-| The crawl runs *inside* the SSE HTTP request, so closing the tab kills the job | Runs are background jobs; the UI attaches to and detaches from them |
-| Progress is only streamed for Explore | Every action reports progress through one event model |
-| State lives in React memory; a refresh loses it | Run state, events and results are on disk; a refresh replays them |
-| `generated-tests/` and `data/last-run-results.json` are shared by all runs | Everything is scoped per run under `data/runs/<runId>/` |
-| No report | Consolidated report: executive summary, per-action sections, per-page appendix, exports |
-| No run history | `/runs` lists past runs; any run can be reopened, re-run or deleted |
-
-### Guiding principles (kept from v1, plus new ones)
-1. **Inspectable:** every action writes plain JSON to its own folder.
-2. **One page visit, many checks:** per-page audits hook into the crawl instead of each
-   reloading every page.
-3. **One findings model:** every audit action emits the same `Finding` shape, so filtering,
-   severity roll-ups and the report are generic and don't need code per action.
-4. **Human in the loop where it matters:** the AI test plan still pauses for review before
-   tests are generated.
+### Key decisions
+| Decision | Choice | Why |
+|---|---|---|
+| Rendering | **Playwright, headless by default**, with an optional *Watch* mode (headful, as in v1) | A plain fetch only sees the first page's static HTML. Playwright renders JS and is already a dependency. It also covers Chromium, Firefox and WebKit for cross-browser checks. |
+| Crawler | Our own BFS on Playwright (extending `src/lib/crawler.ts`), not Crawlee, Katana or Scrapy | We need per-page DOM access for extraction and per-page hooks for checks. Crawlee's queue and autoscaling add little at our caps (≤ ~1,000 pages), and static crawlers miss JS-rendered pages. |
+| Test engine | **One step format** (§5.3), run in-process for live progress **and** compiled into an exportable Playwright suite | We write the test once, then watch it live in the app and run the same tests in CI. |
+| Findings | One `Finding` shape for every action | Generic tables, severity roll-ups, report and diffing. |
+| Safety | Risk tiers + permission attestation + dangerous-action guard (§6) | Automatic interaction can trigger "Delete" or "Submit order", and active security tests need permission. |
+| Storage | JSON files per run under `data/runs/<runId>/`, no DB | Same as v1. Inspectable. Local single-user tool. |
 
 ---
 
 ## 2. Action catalog
 
-> ⚠️ **The "above list" of actions you mentioned didn't come through in this session.**
-> The catalog below has the 5 existing v1 stages plus the audits that fit the crawl data
-> we already capture. The architecture doesn't depend on which actions are in it: each
-> action is one module registered in one list, so the catalog can be swapped for your list.
+Each action has a **risk tier**, which drives the safety gates in §6:
+🟢 *passive* (only reads pages) · 🟡 *interactive* (clicks, fills and submits forms) · 🔴 *intrusive* (attack payloads, request bursts; only on sites you own or have permission to test).
 
-Each action has a **kind**:
-- **foundation**: produces the data other actions consume (the crawl)
-- **page collector**: runs during the crawl, on each page while it's loaded (no extra navigation)
-- **site action**: runs after the crawl, over the whole site or the crawl output
-- **gate**: pauses the run for user input
+If you select an action, its prerequisites are added automatically (locked, with a "required by X" tooltip).
 
-| # | Action | Kind | Depends on | Needs | Output | Status |
-|---|---|---|---|---|---|---|
-| A1 | **Site map / crawl** | foundation | none | browser | `sitemap.json`, screenshots, page tree | exists (v1 stage 1) |
-| A2 | **Broken links & redirects** | page collector + site | A1 | HTTP | 4xx/5xx links, redirect chains, optional external links | new |
-| A3 | **Console & network errors** | page collector | A1 | browser | JS errors, failed requests, 4xx/5xx assets, mixed content | new |
-| A4 | **SEO & metadata** | page collector + site | A1 | none | title/description length, h1 count, canonical, OG/Twitter tags, `robots.txt`, `sitemap.xml`, missing image alt, duplicate titles | new |
-| A5 | **Accessibility (WCAG)** | page collector | A1 | `@axe-core/playwright` | axe violations by impact, with selectors and help links | new |
-| A6 | **Performance** | page collector | A1 | browser | TTFB, DOMContentLoaded, load, LCP, CLS, page weight, request count, largest assets | new |
-| A7 | **Responsive screenshots** | site | A1 | browser | mobile / tablet / desktop captures per page, plus horizontal overflow detection | new |
-| A8 | **Security headers** | page collector | A1 | none | CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, cookie flags | new |
-| A9 | **AI test plan** | site | A1 | LLM | `test-plan.json` | exists (v1 stage 2) |
-| A10 | **Review test plan** | gate | A9 | user | approved plan | exists (v1 stage 3) |
-| A11 | **Generate Playwright tests** | site | A10 | none | per-run `generated-tests/*.spec.ts` | exists (v1 stage 4) |
-| A12 | **Run tests** | site | A11 | browser | `TestResult[]` | exists (v1 stage 5) |
+### 2.1 Discovery & mapping
+| ID | Action | Tier | Depends on | What it does | Output |
+|---|---|---|---|---|---|
+| `discover` | **Discover pages** | 🟢 | none | 1) fetch `/robots.txt` (read `Sitemap:` lines; optionally obey `Disallow`), 2) fetch `/sitemap.xml` and sitemap indexes, gzip included, 3) BFS-crawl links from the homepage plus the sitemap URLs with a rendering browser. URL templating (`/product/123` → `/product/:id`) with N samples per template stops the map from blowing up. Each page records where it was found: sitemap, robots, link or flow. | page nodes, `sitemap.json`, screenshots |
+| `extract` | **Extract fields, buttons & actions** | 🟢 | discover (runs during the crawl) | Queries `input, select, textarea, button, a, form, [role=button]` and records **label** (label/aria/placeholder), **type**, **name**, **required**, constraints (`pattern`, `min/max`, `minlength/maxlength`, `autocomplete`, select options), and each **form's `action` + `method`** with its fields. It builds robust locators (role + name first, CSS as fallback) and marks *global* elements (nav/footer present on more than 50% of pages). | `FormRecord[]`, `ElementRecord[]` per page |
+| `flows` | **Capture flows (state graph)** | 🟡 | discover, extract | For each page/state, performs each safe action: clicks buttons and links, and fills and submits forms with **dummy data** (§5.2). It records the **URL change, modal/dialog opened, DOM state change, and XHR/fetch calls** (method, URL, status, redacted). This builds a **state graph: page → action → next page/state**, with modals and other non-URL states as their own nodes. Global elements are tried once, not on every page. | `graph.json` (nodes + edges), `map.mmd`, `map.dot` |
 
-**Presets** in the UI (one click fills the checklist):
-- *Quick health check*: A1, A2, A3, A4
-- *Full audit*: A1–A8
-- *Test generation*: A1, A9–A12
-- *Everything*: all of them
+**Login (not an action, a run setting):** an *Auth profile* is a stored Playwright
+`storageState` (cookies + localStorage). The run can crawl **as anonymous, as an
+authenticated user, or both** (both is needed for auth checks). See §7.
 
-If you select an action, its prerequisites are added automatically. They show as ticked
-and locked, with a "required by X" tooltip.
+### 2.2 Functional tests
+| ID | Action | Tier | Depends on | Checks |
+|---|---|---|---|---|
+| `smoke` | **Smoke** | 🟢 | discover | Every mapped page loads with no 4xx/5xx on the main document, no uncaught JS errors or console errors, and no failed/4xx/5xx sub-resources. Mixed content is flagged. |
+| `links` | **Link checks** | 🟢 | discover, extract | Every internal link resolves. External links are optional (HEAD, falling back to GET, low concurrency, per-host rate limit, cached). Reports broken links, redirect chains > 1 hop, and https→http downgrades, each with its "found on" pages. |
+| `form-validation` | **Form validation** | 🟡 | extract | Per form: empty submit, each required field left blank, wrong formats (bad email/URL/number/date), boundary lengths (minlength−1, maxlength, maxlength+1) and min/max ±1. Asserts that an error is shown (`validity`/`:invalid`, `aria-invalid`, visible error text near the field) and that the invalid submit **did not** navigate or send a mutating request. A valid submit is optional (🟡 extra confirmation). |
+| `flow-tests` | **Flow tests** | 🟡 | flows | Runs end-to-end paths such as signup → login → checkout, and checks each step lands on the expected page/state. Paths come from (a) user-picked paths in the graph view, (b) auto-suggested paths (shortest path from home to each form-submit edge), and (c) optional LLM suggestions from the graph. |
+
+### 2.3 Input robustness
+| ID | Action | Tier | Depends on | Checks |
+|---|---|---|---|---|
+| `fuzz` | **Fuzzing** | 🟡 | extract | Feeds every text-like field: very long strings (1k/10k), emoji, combining/RTL/zero-width unicode, special characters (`<>"'&;\`%{}`), whitespace-only, leading/trailing spaces. Flags 5xx responses, uncaught JS errors, the payload rendered **unescaped**, layout breakage (overflow), and hangs. |
+| `negative-paths` | **Negative paths** | 🟡 | flows | Double-click on submit (detects **duplicate mutating network calls**), back button mid-flow, refresh mid-flow, and **expired session** (clear cookies mid-flow → expect a clean redirect to login, not an error page or stale data). |
+
+### 2.4 Non-functional
+| ID | Action | Tier | Depends on | Checks |
+|---|---|---|---|---|
+| `a11y` | **Accessibility** | 🟢 | discover | `@axe-core/playwright` per page (WCAG A/AA/AAA tags; contrast and labels included). Plus a **keyboard pass**: tab through the page, check that every interactive element is reachable, the focus indicator is visible, there are no focus traps, and Esc closes modals. |
+| `performance` | **Performance** | 🟢 | discover | **Lighthouse** per page (capped at N pages, mobile/desktop preset) for load metrics and **Core Web Vitals** (LCP, CLS, TBT/INP proxy). Also cheap in-crawl metrics (TTFB, page weight, request count) for every page. |
+| `responsive` | **Responsive & cross-browser** | 🟢/🟡 | discover (+ flows if flows are selected) | Loads every page, and optionally replays the selected flows, at **phone / tablet / desktop** sizes in **Chromium, Firefox and WebKit**. Flags horizontal overflow, JS errors in specific browsers, and flows that fail in only some browsers. Saves a screenshot grid. |
+| `visual` | **Visual regression** | 🟢 | discover | Compares each page's screenshot with a **baseline run** (a previous run of the same site, marked "baseline" by the user, e.g. the last release) using `pixelmatch`. The diff threshold and masks for dynamic regions (carousels, dates) are configurable. Outputs side-by-side and diff images. |
+
+### 2.5 Security (🔴 only on your own site or with permission; see §6)
+| ID | Action | Tier | Depends on | Checks |
+|---|---|---|---|---|
+| `headers` | **Headers & cookies** | 🟢 | discover | HTTPS everywhere, HSTS, CSP (present and not trivially `unsafe-inline *`), X-Frame-Options/frame-ancestors, X-Content-Type-Options, Referrer-Policy, and cookie `Secure`/`HttpOnly`/`SameSite`. It's passive, so it's allowed everywhere. |
+| `auth-checks` | **Auth checks** | 🔴 | discover with *both* anonymous and authenticated crawls | (a) Pages and API calls seen only when logged in are requested **logged-out**; anything other than a redirect to login, a 401 or a 403 is a finding. (b) With **two auth profiles** (user A, user B), user A's object URLs and API calls (IDs in path or query) are replayed with B's session; a successful response with A's data is a finding (IDOR). |
+| `injection` | **Injection & XSS** | 🔴 | extract (+ flows for API calls) | **With OWASP ZAP** (if `ZAP_API_URL` is configured): the browser is proxied through ZAP for a passive scan, then a ZAP active scan runs on the discovered URLs and forms, and the alerts are imported as findings. **Without ZAP**: built-in light checks run instead: a unique reflected-XSS marker payload per field (detects unescaped reflection or script execution) and SQL error-signature detection on `'`/`"` payloads. A **Burp** export (HAR + URL list) is offered for manual testing. |
+| `rate-limits` | **Rate limits** | 🔴 | extract | Sends N rapid attempts (default 20, max 100, per run confirmation) to the login form and other submit forms using **invalid** credentials/dummy data. Checks whether they're throttled (429, CAPTCHA, lockout message, increasing latency). |
+
+### 2.6 Maintenance
+| ID | Action | Tier | Depends on | Checks |
+|---|---|---|---|---|
+| `map-diff` | **Map diffing** | 🟢 | discover (+ extract, flows if present) | Compares this run's map to the previous (or a chosen) run of the same site: **new, missing and changed pages**, **added/removed/changed fields** (type, required, name), changed form action/method, and new or broken flow edges. Also diffs findings (new / fixed / still present) using stable finding IDs. |
+
+### 2.7 Test suite export (v1 stages, kept)
+| ID | Action | Tier | Depends on | What it does |
+|---|---|---|---|---|
+| `ai-plan` | **AI-suggested test cases** | 🟢 | extract | v1 analyzer (screenshot + elements → test cases), now also given the forms and graph. Anthropic or OpenRouter. |
+| `review` | **Review** (gate) | none | ai-plan | Pauses the run; the user edits and approves the cases (v1 plan editor). |
+| `export-suite` | **Export Playwright suite** | 🟢 | any test action | Compiles the step-format tests from smoke, links, form validation, flow tests, fuzz, negative paths, a11y (axe), visual and the approved AI cases into a runnable `.spec.ts` suite + `playwright.config.ts` + baselines, downloadable as a zip, for CI. |
+| `run-suite` | **Run exported suite** | depends on included tests | export-suite | Runs the exported suite with `npx playwright test` (v1 run-tests, now per run) to confirm it passes outside the app. |
+
+### 2.8 Presets
+- **Map only:** discover, extract, flows
+- **Starter tests (recommended first):** discover, extract, smoke, links, form-validation, headers
+- **Functional + flows:** starter + flows, flow-tests, negative-paths
+- **Non-functional:** discover, a11y, performance, responsive, visual
+- **Security (permission required):** headers, auth-checks, injection, rate-limits
+- **Regression check after deploy:** discover, extract, flows, map-diff, visual, smoke
 
 ---
 
 ## 3. Architecture
 
 ```
- Browser (Next.js UI)                     Next.js server (one Node process)
- ┌──────────────────────┐   POST /api/runs        ┌───────────────────────────────┐
- │ New Run              │────────────────────────►│ RunManager (singleton)         │
- │  URL + action picker │                         │  - queue (1 active run)        │
- │  + options/presets   │                         │  - resolves action DAG         │
- ├──────────────────────┤   SSE /events?since=N   │  - runs actions in order       │
- │ Run dashboard        │◄────────────────────────│  - AbortController per run     │
- │  progress per action │                         └──────────┬────────────────────┘
- │  live log, sitemap   │   POST cancel/retry/review         │ emits RunEvent
- ├──────────────────────┤────────────────────────►┌──────────▼────────────────────┐
- │ Results tabs         │                         │ EventLog: events.ndjson        │
- │ Report + exports     │◄── GET report?format=   │ (append-only, replayable)      │
- └──────────────────────┘                         └──────────┬────────────────────┘
-                                                             │
-          ┌──────────────────────────────────────────────────┼─────────────────────┐
-          ▼                         ▼                         ▼                     ▼
-   Crawler + page collectors   Site actions             LLM analyzer        Playwright test runner
-   (Playwright, headful/less)  (links, responsive…)     (Anthropic/OpenRouter)  (child process)
-          │                         │                         │                     │
-          └──────────── data/runs/<runId>/actions/<actionId>/result.json ──────────┘
-                                         │
-                                 ReportBuilder → report.json → HTML / PDF / CSV
+ Browser (Next.js UI)                        Next.js server (one Node process)
+ ┌───────────────────────┐ POST /api/runs    ┌──────────────────────────────────┐
+ │ New run: URL, auth    │──────────────────►│ RunManager (singleton)            │
+ │ profile, action picker│                   │  queue · DAG resolve · safety gate│
+ ├───────────────────────┤ SSE events?since  │  AbortController per run          │
+ │ Run dashboard         │◄──────────────────│                                   │
+ │  timeline · graph ·   │                   └───────┬──────────────────────────┘
+ │  findings · tests     │ POST cancel/retry/        │ RunEvent → events.ndjson
+ ├───────────────────────┤      review/approve       ▼
+ │ Report + exports      │◄── GET report     ┌───────────────────────────────────┐
+ └───────────────────────┘                   │ Engines                            │
+                                             │  Crawler + page collectors (PW)    │
+                                             │  Flow explorer (state graph)       │
+                                             │  Step interpreter (tests)          │
+                                             │  Lighthouse · axe · pixelmatch     │
+                                             │  ZAP client (optional, external)   │
+                                             │  LLM analyzer (optional)           │
+                                             │  Suite compiler → .spec.ts         │
+                                             └───────┬───────────────────────────┘
+                                                     ▼
+                       data/runs/<runId>/…  →  ReportBuilder → report.json → HTML/PDF/CSV
 ```
 
-It stays one Next.js app with no separate server, DB or queue service, as in v1. A
-module-level singleton stored on `globalThis` holds the RunManager, so it survives dev hot
-reloads. That works because this is a local, single-user tool (see open questions).
+- It stays one Next.js app with no separate server. A `globalThis` singleton holds the RunManager so it survives dev hot reloads.
+- **The engines are plain TS modules in `src/lib/`** that the web UI doesn't need. A thin CLI (`npm run map -- <url> --actions smoke,links --out map.json`) uses the same RunManager, so it works without the UI and later in CI.
 
 ### 3.1 Run lifecycle
+`queued → running → (awaiting_input ⇄ running) → completed | completed_with_errors | failed | cancelled | interrupted`
 
-```
-queued → running → (awaiting_input ⇄ running) → completed | completed_with_errors | failed | cancelled
-```
-Each action has its own state: `pending → running → succeeded | failed | skipped | cancelled`,
-plus `awaiting_input` for gates. A failed action marks the actions that depend on it as
-`skipped (dependency failed)`. Actions that don't depend on it keep running. For example,
-if the a11y collector throws, SEO results are still produced.
+Each action moves through `pending → running → succeeded | failed | skipped | cancelled` (or `awaiting_input` for gates).
+A failed action skips the actions that depend on it, and the actions that don't keep running.
+If the server restarts, runs that were `running` become `interrupted` and get a **Resume**
+button, which restarts from the first unfinished action.
 
-### 3.2 Execution order
-1. Topologically sort the selected actions plus their prerequisites.
-2. **Crawl phase:** run A1 with the chosen page collectors attached (A2–A6, A8 page parts).
-3. **Site phase:** run site actions in topological order (A2 site part, A4 site part, A7, A9…).
-   They run one after another in v2.0. Independent actions that don't use the browser
-   (e.g. external link checks, LLM calls) can run in parallel later.
-4. **Gate:** A10 sets the run to `awaiting_input`. The user edits and approves the plan in
-   the dashboard, then the run resumes with A11 and A12.
-5. **Report:** always the last step. It builds `report.json` from all action results.
+### 3.2 Execution phases
+1. **Pre-flight:** validate the URL; follow redirects to the final origin; check the safety gate (§6); load the auth profile and check the session is still valid (e.g. a known logged-in-only page doesn't redirect to login).
+2. **Crawl phase:** `discover` with the page collectors attached (`extract`, `smoke`, `a11y`, `headers`, in-crawl perf metrics, visual screenshots). This is **one page visit for many checks**. It runs once per identity (anonymous and/or authenticated).
+3. **Exploration phase:** `flows` builds the state graph.
+4. **Test phase:** site-level actions in topological order (`links`, `form-validation`, `flow-tests`, `fuzz`, `negative-paths`, `performance`, `responsive`, `visual` diff, security actions, `map-diff`, `ai-plan` → `review` gate → `export-suite` → `run-suite`).
+   They run one at a time in v2.0. Browser-free work (external link HEADs, LLM calls, ZAP polling) can overlap later.
+5. **Report:** always last; regenerated if any action is retried.
 
 ---
 
 ## 4. Core interfaces (`src/lib/actions/`)
 
 ```ts
-type ActionId = "crawl" | "links" | "console" | "seo" | "a11y" | "perf"
-  | "responsive" | "security" | "ai-plan" | "review" | "generate-tests" | "run-tests";
+type RiskTier = "passive" | "interactive" | "intrusive";
 
 interface ActionDefinition<Options = unknown, Result = unknown> {
   id: ActionId;
   label: string;
-  description: string;            // shown in the picker
-  category: "Discovery" | "Quality" | "Accessibility" | "Performance" | "SEO" | "Security" | "Testing";
+  description: string;
+  category: "Mapping" | "Functional" | "Robustness" | "Non-functional" | "Security" | "Maintenance" | "Suite";
   kind: "foundation" | "page-collector" | "site" | "gate";
+  risk: RiskTier;
   dependsOn: ActionId[];
-  requires?: ("browser" | "llm" | "network")[];  // UI warns, e.g. "LLM key not configured"
+  requires?: ("auth-profile" | "two-auth-profiles" | "baseline-run" | "previous-run"
+             | "llm" | "zap" | "firefox" | "webkit")[];   // picker shows why an action is unavailable
   defaultOptions: Options;
-  optionsSchema: OptionField[];   // drives the auto-generated options form in the picker
-  estimate?(ctx: EstimateContext, opts: Options): { seconds?: number; llmCalls?: number };
-
-  // page collectors only: called for each page while the crawler has it loaded
-  collector?(opts: Options): PageCollector;
-  // site actions / gates
-  run?(ctx: ActionContext, opts: Options): Promise<Result>;
-
-  summarize(result: Result): ActionSummary;   // for the dashboard + exec summary
+  optionsSchema: OptionField[];                     // auto-generated options form
+  estimate?(ctx: EstimateContext, o: Options): { seconds?: number; requests?: number; llmCalls?: number };
+  collector?(o: Options): PageCollector;            // page collectors
+  run?(ctx: ActionContext, o: Options): Promise<Result>;  // site actions / gates
+  summarize(r: Result): ActionSummary;
 }
 
 interface PageCollector {
-  beforeNavigate?(page: Page, ctx: PageContext): Promise<void>; // attach console/network listeners
-  afterLoad(page: Page, ctx: PageContext): Promise<void>;       // run axe, read metrics, meta
-  finalize(): Promise<unknown>;                                 // returns the action's result
+  beforeNavigate?(page: Page, ctx: PageContext): Promise<void>;  // listeners, init scripts
+  afterLoad(page: Page, ctx: PageContext): Promise<void>;        // DOM reads, axe, metrics
+  finalize(): Promise<unknown>;
 }
 
 interface ActionContext {
-  runId: string; runDir: string; actionDir: string; seedUrl: string;
-  signal: AbortSignal;                       // cancel support, checked between pages/steps
-  emit(e: ActionEventPayload): void;         // progress, log, finding
-  artifact<T>(id: ActionId): T;              // read another action's result
-  browser(): Promise<BrowserContext>;        // shared, lazily launched, headful/headless per run option
+  runId: string; runDir: string; actionDir: string; seedUrl: string; origin: string;
+  identity: "anonymous" | "authenticated" | { profile: string };
+  signal: AbortSignal;
+  emit(e: ActionEventPayload): void;            // progress, log, finding, test result
+  artifact<T>(id: ActionId): T;                 // other actions' results
+  newContext(opts?: { profile?: string; browser?: "chromium" | "firefox" | "webkit";
+                      device?: string }): Promise<BrowserContext>; // guard installed (§6)
+  guard: SafetyGuard;
 }
 
 interface ActionSummary {
   status: "succeeded" | "failed" | "skipped";
-  score?: number;                            // 0–100 where it makes sense (a11y, SEO, perf)
+  score?: number;                                // 0–100 where meaningful
   metrics: { label: string; value: string | number; tone?: "good" | "warn" | "bad" }[];
   findingCounts: Record<Severity, number>;
+  tests?: { passed: number; failed: number; skipped: number };
 }
 ```
 
-### 4.1 Unified finding model
-
+### 4.1 Findings
 ```ts
 type Severity = "critical" | "serious" | "moderate" | "minor" | "info";
-
 interface Finding {
-  id: string;                 // stable hash(actionId, ruleId, url, selector): used for run-to-run diffs later
+  id: string;            // stable hash(actionId, ruleId, urlTemplate, locator), used for diffs
   actionId: ActionId;
-  ruleId: string;             // "broken-link", "axe:color-contrast", "seo:missing-meta-description"
+  ruleId: string;        // "smoke:http-5xx", "axe:color-contrast", "form:required-not-enforced", "sec:missing-hsts"
   severity: Severity;
-  title: string;
-  description: string;
-  recommendation: string;
-  helpUrl?: string;
-  pageId?: string; url?: string;
-  selector?: string;          // element locator, if any
-  evidence?: { snippet?: string; screenshot?: string; value?: string | number };
-  occurrences?: number;       // when grouped (same issue on N elements)
+  title: string; description: string; recommendation: string; helpUrl?: string;
+  pageId?: string; url?: string; locator?: string; flowId?: string; browser?: string; device?: string;
+  evidence?: { screenshot?: string; snippet?: string; request?: RedactedRequest; value?: string | number };
+  occurrences?: number;
 }
 ```
-Every audit action writes `actions/<id>/result.json` = `{ summary, findings, data }`.
-`data` holds action-specific detail (e.g. perf metrics per page) for the custom results
-view. `findings` is what powers the generic findings table and the report.
 
-### 4.2 Run events (one SSE stream per run)
+### 4.2 Run events (one SSE stream, persisted to `events.ndjson`, replayable with `?since=<seq>`)
+`run_status`, `action_status`, `action_progress {done,total,message}`, `page_found`,
+`page_captured`, `state_discovered`, `edge_discovered`, `action_skipped_dangerous`,
+`test_result`, `finding`, `log`, `awaiting_input`, `action_summary`, `report_ready`.
 
+A refresh, a second tab or a reconnect catches up exactly. Overall progress is a weighted
+sum of each action's `done/total`. ETA comes from measured per-unit time.
+
+---
+
+## 5. Site map & flow model
+
+### 5.1 Data model (`graph.json`, a superset of v1's `sitemap.json`)
 ```ts
-type RunEvent = { seq: number; ts: string } & (
-  | { type: "run_status"; status: RunStatus }
-  | { type: "action_status"; actionId: ActionId; status: ActionStatus; error?: string }
-  | { type: "action_progress"; actionId: ActionId; done: number; total?: number; message?: string }
-  | { type: "page_found" | "page_captured" | "cookie_banner_dismissed"; ... }   // v1 events kept
-  | { type: "finding"; finding: Finding }                // live issue feed
-  | { type: "log"; level: "info" | "warn" | "error"; actionId?: ActionId; message: string }
-  | { type: "awaiting_input"; actionId: ActionId }
-  | { type: "action_summary"; actionId: ActionId; summary: ActionSummary }
-  | { type: "report_ready" }
-);
-```
-Every event is appended to `events.ndjson` before it is broadcast.
-`GET /api/runs/:id/events?since=<seq>` replays the file from `since`, then tails live
-events. A refresh, a second tab or a reconnect therefore catches up exactly.
+interface SiteGraph {
+  runId: string; seedUrl: string; origin: string; createdAt: string;
+  sources: { robotsTxt?: RobotsInfo; sitemaps: string[] };
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
 
-**Overall progress** is a weighted sum: each action gets a weight (crawl and AI plan are
-heavy, SEO site-checks are light) times its `done/total`. ETA comes from the per-page time
-measured so far.
+interface GraphNode {
+  id: string;
+  kind: "page" | "modal" | "state";        // modal/state = same URL, different UI state
+  url: string; urlTemplate: string;         // "/product/:id"
+  title: string; status: number;
+  identity: "anonymous" | "authenticated";
+  foundVia: ("sitemap" | "robots" | "link" | "flow")[];
+  depth: number;
+  screenshot: string;
+  domSignature: string;                     // hash of the interactive-element set (state identity)
+  forms: FormRecord[];
+  elements: ElementRecord[];
+}
+
+interface FormRecord {
+  id: string; locator: string; name?: string;
+  action: string; method: "GET" | "POST" | string; enctype?: string;
+  fields: FieldRecord[];
+  submitLocator?: string;
+}
+
+interface FieldRecord {
+  locator: string; label: string | null; name: string | null;
+  type: string;                             // text, email, password, checkbox, select, textarea…
+  required: boolean;
+  constraints: { pattern?: string; min?: string; max?: string; minLength?: number; maxLength?: number;
+                 step?: string; autocomplete?: string; options?: string[] };
+}
+
+interface ElementRecord {                   // buttons, links, [role=button]
+  kind: "link" | "button" | "input" | "select" | "textarea" | "form" | "other";
+  label: string | null; locator: string; href?: string; type?: string;
+  global: boolean;                          // nav/footer repeated across pages
+}
+
+interface GraphEdge {
+  id: string; from: string; to: string;
+  action: { kind: "click" | "submit" | "navigate"; locator: string; label: string | null;
+            input?: Record<string, string> };       // dummy data used (no secrets)
+  result: { urlChanged: boolean; modalOpened: boolean; domChanged: boolean;
+            network: RedactedRequest[]; durationMs: number; error?: string };
+  status: "explored" | "skipped-dangerous" | "skipped-limit" | "failed";
+}
+```
+
+### 5.2 Flow exploration algorithm (`src/lib/flows/explorer.ts`)
+1. Seed the frontier with every page node from `discover`.
+2. For each state, list candidate actions: buttons, `[role=button]`, links not already
+   covered by the crawl, and forms. Global elements are tried once per site.
+   Candidates matched by the **dangerous-action guard** (§6) are recorded as `skipped-dangerous` edges.
+3. To perform an action: **restore the state** (navigate to the URL in a fresh page with the same
+   identity, then replay the edge path if it's a modal or other non-URL state). Then click,
+   or fill and submit. Wait for the page to settle (network idle with a cap, DOM mutation quiet period).
+4. **Observe**: URL change → page node (new or existing by URL template). A visible `role=dialog`,
+   `aria-modal` or new fixed overlay → modal node. A changed `domSignature` → state node.
+   XHR/fetch calls are captured from `page.on("request"/"response")`.
+5. Add the edge, enqueue new states, and stop at `maxFlowDepth`, `maxActionsPerState`,
+   `maxStates` and the time budget.
+6. **Dummy data generator** (`src/lib/flows/dummyData.ts`): picks values by type, name or
+   autocomplete. For example, `email` gets `qa+<runId>@example.com`, phone numbers are
+   valid-format fakes, numbers fall inside min/max, passwords are strong, required checkboxes
+   are ticked, and selects take the first non-empty option. A **per-site fixture file** can
+   override fields by name or label (e.g. a real zip code or coupon code). That partly covers
+   "pages that need real data".
+
+### 5.3 Step format (shared by the in-app runner and the exported suite)
+```ts
+type Step =
+  | { op: "goto"; url: string } | { op: "click"; locator: string } | { op: "fill"; locator: string; value: string }
+  | { op: "select" | "check" | "press"; locator: string; value?: string }
+  | { op: "back" | "reload" | "clearCookies" }
+  | { op: "expectUrl"; template: string } | { op: "expectVisible" | "expectHidden"; locator: string }
+  | { op: "expectText"; locator: string; text: string } | { op: "expectStatus"; max: number }
+  | { op: "expectNoConsoleErrors" } | { op: "expectInvalid"; locator: string }
+  | { op: "expectNoRequest"; method: string; urlPattern: string } | { op: "screenshot"; name: string };
+
+interface GeneratedTest { id: string; actionId: ActionId; title: string; pageId?: string; flowId?: string;
+                          tags: string[]; steps: Step[] }
+```
+`src/lib/steps/interpreter.ts` runs the steps live, step by step, emitting events and taking a
+screenshot when a step fails. `src/lib/steps/compiler.ts` emits the same steps as Playwright
+code; this generalizes v1's `testGenerator.ts`. Keeping one source avoids drift between what
+the app reports and what CI runs.
+
+### 5.4 Map outputs
+- `graph.json`: the full model above.
+- `map.mmd` (Mermaid flowchart): grouped into subgraphs by top-level path section. It's
+  truncated to the top N nodes for readability (full detail stays in JSON/DOT).
+- `map.dot` (Graphviz): every node and edge, for rendering with `dot -Tsvg`.
+- **In-app graph view:** **Cytoscape.js** (handles hundreds of nodes, with layouts and
+  filtering). You can filter by section, identity, node kind and edge status. Click a node to
+  see its screenshot, fields and forms. Click an edge to see the action, dummy data and
+  network calls. Select a path to save it as a **flow** for `flow-tests`.
 
 ---
 
-## 5. Storage layout (per run, no shared folders)
+## 6. Safety & permission
 
-```
-data/runs/<runId>/
-  run.json                 # url, selected actions + options, statuses, timings, versions
-  events.ndjson            # full event log (replayable)
-  sitemap.json             # A1 (unchanged schema from v1)
-  screenshots/<pageId>.png # A1
-  actions/
-    links/result.json
-    console/result.json
-    seo/result.json
-    a11y/result.json
-    perf/result.json
-    responsive/result.json  + responsive/<pageId>-<device>.png
-    security/result.json
-    ai-plan/test-plan.json
-    generate-tests/specs/*.spec.ts  (+ -snapshots/ baselines)
-    run-tests/report.json  + run-tests/test-results/ (failure screenshots, traces)
-  report/
-    report.json            # aggregated model (source of truth for every format)
-    report.html            # self-contained, images inlined, so it can be emailed
-    report.pdf
-    findings.csv
-```
-**Fix carried in from v1:** `playwright.config.ts` is hard-wired to `./generated-tests` and
-`data/last-run-results.json`. A11 and A12 will instead call `npx playwright test` with a
-per-run `testDir`, output directory and JSON reporter path, passed through env vars read
-by the config (e.g. `SE_TEST_DIR`, `PLAYWRIGHT_JSON_OUTPUT_NAME`). Then two runs can never
-mix specs, and old results stay viewable.
+**Permission:** only test sites you own or have permission to test. Crawling other people's sites may violate their terms.
+
+1. **Permission attestation:** every run needs an "I own this site or have permission to
+   test it" checkbox. The attestation (who, when, which tiers) is stored in `run.json` and
+   printed in the report.
+2. **Risk-tier gates:**
+   - 🟢 passive: attestation only.
+   - 🟡 interactive: attestation, plus a warning banner that recommends a **staging copy**,
+     plus the dangerous-action guard (always on).
+   - 🔴 intrusive: the target host must be on the **approved targets** list (`data/settings.json`,
+     managed in a Settings page and empty by default), *and* you type the hostname to confirm
+     per run. Request caps apply (rate-limit max 100; ZAP scan policy defaults to "light").
+3. **Dangerous-action guard** (`src/lib/safety/guard.ts`), applied to every click and submit
+   from every engine. It skips any element whose label, href or form action matches a
+   configurable denylist: *delete, remove, destroy, cancel (subscription/order/account),
+   unsubscribe, deactivate, close account, pay, purchase, buy now, place order, submit order,
+   confirm order, checkout/complete, transfer, send money, withdraw, log out, sign out*. There
+   is also a per-run allowlist and extra denylist, and per-element "never click" overrides set
+   from the graph view. Skipped elements appear as `skipped-dangerous` edges, so the map shows
+   what was *not* explored.
+4. **Mutating-request guard:** in 🟡 *safe mode* (the default), Playwright `route()`
+   interception **aborts** non-GET requests unless (a) they come from a form submit the
+   guard allowed, and (b) they're same-origin. Off-origin POSTs (payments, third-party
+   writes) are always aborted. Analytics beacons are aborted too, which is harmless.
+5. **Politeness:** per-host concurrency of 1 by default, a configurable delay between
+   requests, an optional robots.txt `Disallow` honour, and a clear User-Agent string with an
+   opt-out to use the default.
+6. **Secrets hygiene:** auth profiles live in `data/auth/` (gitignored). Cookie values,
+   `Authorization` and `Set-Cookie` headers, and password field values are **redacted** in
+   events, the graph, logs and the report. Dummy data only uses `example.com` addresses.
+
+**Known limits** (also printed in every report): fully automatic mapping misses pages that
+need real data, multi-step flows with business conditions, and hidden states (feature flags,
+time-based UI). Auto-generated flows show what the app *does*, not what it *should* do, so
+flow expectations still need human review. The guard reduces the risk of destructive
+actions but can't eliminate it.
 
 ---
 
-## 6. API
+## 7. Authentication (auth profiles)
+
+Managed on a Settings → **Auth profiles** page. There are 3 ways to create a profile:
+1. **Record login:** opens a headful browser at the login URL. You log in by hand and click
+   *Save session*, which calls `context.storageState()`. This is the most reliable and works
+   with MFA and SSO.
+2. **Import:** upload a Playwright `storageState.json`, or paste cookies (name/value/domain).
+3. **Scripted login:** login URL + username/password selectors + credentials taken from
+   env vars (never stored in the profile). This lets the app **re-login automatically**
+   when a session expires mid-run.
+
+At run time, a profile is attached to each identity. **Session-expiry detection**: if a
+logged-in crawl lands on the login URL pattern, the app re-logs in with the scripted login,
+or pauses the run (`awaiting_input`: "session expired"). Logout links and buttons are
+on the denylist by default, so the crawler doesn't log itself out. `auth-checks` IDOR mode
+needs **two profiles** (user A and user B).
+
+---
+
+## 8. Storage layout (per run; nothing shared between runs)
+
+```
+data/
+  settings.json                    # approved targets, defaults, denylist additions
+  auth/<profile>.json              # storageState (gitignored, never in reports)
+  fixtures/<host>.json             # per-site dummy-data overrides
+  runs/<runId>/
+    run.json                       # url, actions + options, identities, attestation, statuses, timings
+    events.ndjson
+    graph.json  sitemap.json  map.mmd  map.dot
+    screenshots/<identity>/<nodeId>.png
+    actions/<actionId>/result.json # { summary, findings, tests?, data }
+    actions/<actionId>/…           # assets: diffs, lighthouse JSON, responsive grid, ZAP alerts
+    suite/                         # exported Playwright project (+ suite.zip)
+    suite-results/                 # run-suite JSON report, traces, failure screenshots
+    report/report.json  report.html  report.pdf  findings.csv  tests.csv
+```
+
+**v1 fix carried over:** `playwright.config.ts` is hard-wired to `./generated-tests` and
+`data/last-run-results.json`, which are shared by every run. In v2 the exported suite has
+its own config inside `suite/`, so runs never mix.
+
+---
+
+## 9. API
 
 | Method | Route | Purpose |
 |---|---|---|
-| GET | `/api/actions` | Catalog for the picker: id, label, description, category, deps, options schema, `available` (e.g. false when no LLM key) |
-| POST | `/api/runs` | `{ url, actions: [{ id, options }], settings: { headless, maxPages, maxDepth, include/exclude, delayMs, respectRobots } }` → `{ runId }`. Validates with zod, resolves the DAG, queues the run |
-| GET | `/api/runs` | History: id, url, startedAt, duration, actions, status, headline scores |
-| GET | `/api/runs/:id` | `run.json` (current state snapshot) |
+| GET | `/api/actions` | Catalog: label, category, tier, deps, options schema, availability and the reason it's unavailable |
+| POST | `/api/runs` | `{ url, actions:[{id,options}], identities, settings:{ headless, maxPages, maxDepth, maxStates, include/exclude, delayMs, respectRobots, browsers, devices }, attestation, confirmHost? }` → `{ runId }` (zod-validated, DAG resolved, safety gate checked) |
+| GET | `/api/runs` · `/api/runs/:id` | History · run state |
 | GET | `/api/runs/:id/events?since=N` | SSE with replay |
-| POST | `/api/runs/:id/cancel` | Abort: closes the browser, marks the remaining actions `cancelled` |
-| POST | `/api/runs/:id/actions/:actionId/retry` | Re-run one failed action (and the ones after it) |
-| POST | `/api/runs/:id/review` | Submit the edited test plan; resumes the run past the gate |
-| POST | `/api/runs/:id/rerun` | New run with the same URL and config |
-| DELETE | `/api/runs/:id` | Delete the run folder |
-| GET | `/api/runs/:id/actions/:actionId` | That action's `result.json` |
-| GET | `/api/runs/:id/files/[...path]` | Screenshots and other assets, **resolved relative to the run dir** |
-| GET | `/api/runs/:id/report?format=html\|pdf\|json\|csv&download=1` | Report exports |
+| POST | `/api/runs/:id/cancel` · `/resume` · `/rerun` | Lifecycle |
+| POST | `/api/runs/:id/actions/:actionId/retry` | Retry one action (and the ones after it) |
+| POST | `/api/runs/:id/review` | Approve the edited AI cases, which resumes the run |
+| POST | `/api/runs/:id/baseline` | Mark the run as the visual/map baseline for its host |
+| GET | `/api/runs/:id/graph?format=json\|mermaid\|dot` | Map exports |
+| GET | `/api/runs/:id/actions/:actionId` | Action result |
+| GET | `/api/runs/:id/files/[...path]` | Screenshots and assets, resolved **inside** the run dir. This replaces `/api/screenshot?path=<absolute>`, whose `startsWith(root)` check also lets a sibling folder such as `data/runs-x` through. |
+| GET | `/api/runs/:id/report?format=html\|pdf\|json\|csv` | Report exports |
+| GET | `/api/runs/:id/suite.zip` | Exported Playwright suite |
+| DELETE | `/api/runs/:id` | Delete the run |
+| CRUD | `/api/auth-profiles`, `/api/auth-profiles/record` | Auth profiles (record = headful login session) |
+| GET/PUT | `/api/settings` | Approved targets, defaults, denylist |
 
-The current `/api/explore`, `/api/analyze`, `/api/generate-tests` and `/api/run-tests` are
-removed once their logic lives in actions (phase 1). `/api/screenshot?path=<absolute path>`
-is replaced by the run-scoped files route. That also fixes a weakness in its current
-`startsWith(root)` check: a sibling folder such as `data/runs-x` would pass it.
-
----
-
-## 7. UI
-
-Routes (App Router), with the current single `page.tsx` split into components:
-
-### 7.1 `/` — New run
-- URL field. It's validated (http/https only) and normalized, and shows a "will redirect to…" hint after a HEAD check.
-- **Action picker:** cards grouped by category, each with a checkbox, description, the
-  "needs" badges (🌐 browser, 🤖 LLM, 👤 review), and a ⚙ expander for that action's
-  options (e.g. a11y: WCAG level A/AA/AAA; links: check external links on/off,
-  concurrency; responsive: which devices; perf: throttling on/off).
-- **Preset** buttons above the picker.
-- **Global crawl settings:** max pages, max depth, include/exclude patterns, politeness
-  delay, respect robots.txt, visible browser vs headless.
-- **Summary bar:** "7 actions · ~15 pages · est. 3–4 min · ~15 LLM calls". Then **Start run**.
-
-### 7.2 `/runs/:id` — Run dashboard (live, then results)
-- **Header:** URL, status pill, elapsed time / ETA, overall progress bar, Cancel / Re-run / Open report buttons.
-- **Action timeline (left rail):** one row per action with a status icon, a progress bar
-  ("12/15 pages"), duration, and its headline metric once done (e.g. "A11y 82 · 14 issues").
-  Click a row to open its tab.
-- **Main area, tabs:**
-  - *Overview:* live sitemap tree (v1's live list, upgraded to a tree by depth), screenshot
-    thumbnails, and a live "issues found" feed of `finding` events.
-  - *One tab per action:* a generic findings table (sort/filter by severity, page, rule,
-    with a search box), plus a custom view for that action. Examples: the perf metrics
-    table with good/needs-improvement/poor colouring, the responsive screenshot grid, the
-    broken-link list with "found on" pages, and the existing test plan editor (review gate)
-    and test results drill-down from v1.
-  - *Log:* raw event/log stream, filterable by action and level.
-- **Review gate:** when the run reaches A10, a banner says "Test plan ready for review"
-  and opens the existing editable plan table, now with an *Approve & continue* button.
-
-### 7.3 `/runs` — History
-A table of past runs (URL, date, actions, status, scores) with open, re-run, delete and
-download-report actions. Filterable by domain.
-
-### 7.4 `/runs/:id/report` — Report view
-The same layout as the exported HTML, rendered in the app with print CSS. It has
-Download PDF / HTML / JSON / CSV buttons.
-
-The design pass from v1's open step 8 happens here. It uses one small CSS-variables theme
-with light and dark modes and no component kit. Charts are inline SVG (score dials,
-severity bars), so no chart library is needed.
+The v1 routes (`/api/explore`, `/api/analyze`, `/api/generate-tests`, `/api/run-tests`,
+`/api/screenshot`) are removed once their logic lives in actions.
 
 ---
 
-## 8. Report
+## 10. UI
 
-### 8.1 Content (built from `report.json`)
-1. **Cover / run metadata:** URL (and the resolved URL after redirects), date, duration,
-   actions run with their options, crawl settings, tool version, and pages crawled/failed.
-2. **Executive summary:** score dials per scored action, total findings by severity, the
-   **top 10 issues** ranked by severity × pages affected, and a 3–5 sentence plain-English
-   summary. The summary is generated from the data with a template. It can optionally be
-   written by the LLM when a key is set, and is marked as AI-written when it is.
-3. **Site map:** a page tree, plus a table of URL, title, status, depth, issue count and a
-   thumbnail.
-4. **One section per executed action:** what it checks (method), key metrics, findings
-   grouped by rule with affected pages and recommendations, and action-specific visuals
-   (the perf table, the responsive grid, test pass/fail with failure screenshots).
-   Actions that were not selected don't appear. Failed or skipped actions appear with the
-   reason.
-5. **Per-page appendix:** each page with its screenshot and every finding on it, across all actions.
-6. **Methodology & limitations:** crawl scope, live-site caveats (carousels, A/B tests),
-   automated a11y covering ~30–40% of WCAG, and the known limitations from `PLAN.md`.
+The current 401-line `src/app/page.tsx` is split into components and routes:
 
-### 8.2 Formats
-- **HTML:** a server-rendered React template turned into a single self-contained file
-  (`renderToStaticMarkup`, CSS inlined, screenshots as downscaled JPEG data URIs).
-- **PDF:** the HTML loaded in the Playwright Chromium we already ship, saved with
-  `page.pdf()` (A4, header/footer with URL and page numbers). No new dependency.
-- **JSON:** `report.json` as is, for machines and CI.
-- **CSV:** `findings.csv`, one row per finding, for spreadsheets and issue trackers.
+- **`/` New run:** URL field (http/https only, with a "redirects to …" hint), **identity**
+  selector (anonymous / profile / both), the **action picker** (category sections, a card per
+  action showing its tier badge, a "requires" badge such as *needs auth profile*, *needs
+  baseline* or *needs ZAP*, and an ⚙ options expander), **presets**, crawl settings (max
+  pages/depth/states, include/exclude, delay, robots, Watch mode, browsers, devices), the
+  **safety panel** (attestation; staging warning for 🟡; approved-target check and hostname
+  confirm for 🔴), and an estimate ("~40 pages · ~300 actions · ~1,200 requests · ~6 min").
+  Then **Start**.
+- **`/runs/:id` Run dashboard:** header (status, elapsed time/ETA, overall progress,
+  Cancel/Resume/Re-run/Report). An **action timeline** rail shows per-action progress and its
+  headline result. Tabs:
+  - *Overview:* live counters, a live findings feed, and failing tests.
+  - *Map:* the Cytoscape graph growing live, with node and edge details and flow selection.
+  - *Pages:* a table of URL, status, fields, forms and issues, with screenshots.
+  - *One tab per action:* a generic findings table (filter by severity, page, rule, browser)
+    plus an action-specific view: form-validation matrix, flow step timeline, Lighthouse
+    scores, responsive grid, visual diff slider, ZAP alerts, map-diff changes, and the v1 test
+    plan editor and test result drill-down.
+  - *Log.*
+- **`/runs` History:** filter by host; open, re-run, set baseline, compare two runs (opens the map-diff view), delete.
+- **`/runs/:id/report`:** report view with downloads.
+- **`/settings`:** approved targets, auth profiles, denylist, dummy-data fixtures, LLM/ZAP status.
 
-The report is regenerated whenever an action is retried, so it always matches the current results.
-
----
-
-## 9. Implementation of the new actions (brief)
-
-- **A2 Links:** the collector records every `<a href>` per page plus the main document's
-  status and redirect chain (`response.request().redirectedFrom()`). The site phase dedupes
-  all link targets and checks the ones that weren't crawled with `fetch` HEAD (falling back
-  to GET), concurrency 5, timeout 10s, cache per URL. External links are optional and off
-  by default. Findings: broken (4xx/5xx/DNS), redirect chain > 1 hop, http→https downgrade.
-- **A3 Console/network:** `page.on("console" | "pageerror" | "requestfailed" | "response")`
-  attached in `beforeNavigate` and detached after capture. Findings are grouped by message
-  across pages.
-- **A4 SEO:** a DOM read in `afterLoad` (title, meta, headings, canonical, OG, lang, img
-  alt, noindex). The site phase fetches `robots.txt` and `sitemap.xml`, detects duplicate
-  titles and descriptions across pages, and compares the crawled set against sitemap.xml
-  (orphans / missing).
-- **A5 Accessibility:** `new AxeBuilder({ page }).withTags(levelTags).analyze()` in
-  `afterLoad`. It maps axe `impact` to `Severity` and groups nodes into occurrences. The
-  score is weighted by impact.
-- **A6 Performance:** `PerformanceObserver` for LCP/CLS, injected with `addInitScript`
-  before navigation, plus `performance.getEntriesByType("navigation"|"resource")`. Scores
-  use Core Web Vitals thresholds. Lighthouse integration is a later option (heavier,
-  separate Chrome).
-- **A7 Responsive:** after the crawl, reopen each page in contexts using Playwright device
-  descriptors (iPhone 13, iPad, 1440 px desktop), take screenshots, and detect horizontal
-  overflow (`scrollWidth > innerWidth`). It can be capped to N pages.
-- **A8 Security headers:** inspect the main document's response headers and `Set-Cookie`
-  flags. Pure analysis, no extra requests.
-
-New dependencies: `@axe-core/playwright` (A5), `zod` (request and LLM-output validation),
-and `vitest` (dev, unit tests). Nothing else is needed.
+Design: one CSS-variables theme with light and dark modes. Charts are inline SVG (score
+dials, severity bars), so there's no chart library. Cytoscape is the only heavy UI dependency.
+This also covers v1's open step 8 (design pass).
 
 ---
 
-## 10. Build phases
+## 11. Report
 
-Each phase ends in a working app that can be demoed. The order puts the refactor first, so
-new actions slot in without reworking anything.
+Built from `report.json`, which is the single source for every format.
 
-**Phase 0: Foundation (no visible behaviour change)**
-1. `RunManager`, `EventLog` (ndjson + replay), `run.json` persistence, the action registry and DAG resolver.
-2. `PageCollector` hooks in `crawler.ts` (the crawl loop calls `beforeNavigate`/`afterLoad` on the attached collectors), plus an `AbortSignal` check between pages.
-3. Per-run Playwright test dir and reporter output (config driven by env).
-4. Run-scoped files route; remove `/api/screenshot`.
-5. Delete the stale `src/PLAN.md` duplicate.
+1. **Cover:** URL → final origin, date, duration, identities, actions + options, crawl
+   settings, **permission attestation**, tool version.
+2. **Executive summary:**
+   - scores per category (Functional, Robustness, Accessibility, Performance, Security)
+   - test totals (passed/failed)
+   - findings by severity
+   - the **top 10 issues** (severity × pages affected)
+   - a short narrative, generated from a template, or written by the LLM when a key is set and labelled as such
+3. **Site map:** discovery sources (robots/sitemap/crawl/flows), page counts, the **graph
+   image** (Cytoscape snapshot rendered headless), a page table, skipped dangerous actions,
+   and the map-diff summary if it ran.
+4. **One section per executed action** in catalog order: what it checks, key metrics, test
+   results, findings grouped by rule with affected pages, evidence (screenshots, redacted
+   requests), recommendations, and the action-specific visuals.
+5. **Per-page appendix:** screenshot, fields/forms inventory, and every finding on that page.
+6. **Methodology & limits:** §6 known limits, live-site caveats, automated a11y covering
+   roughly 30–40% of WCAG, and the scope of security tests.
 
-**Phase 1: Port v1 stages to actions + new run flow**
-1. Wrap crawl, ai-plan, review (gate), generate-tests and run-tests as `ActionDefinition`s.
-2. `/api/actions`, `/api/runs` (POST/GET), `/api/runs/:id/events`, cancel, review.
-3. New Run page (picker with the 5 existing actions, options, presets) and run dashboard
-   (timeline, overview, plan editor, test results). Split `page.tsx` into components.
-4. `/runs` history.
-   ✅ *Exit:* everything v1 does, but chosen from a checklist, refresh-safe, cancellable, with history.
+**Formats:**
+- **HTML:** self-contained, React `renderToStaticMarkup`, CSS inlined, downscaled JPEG data URIs.
+- **PDF:** the same HTML printed with Playwright `page.pdf()` (A4, URL and page numbers in the
+  footer). No new dependency.
+- **JSON:** `report.json`.
+- **CSV:** `findings.csv` and `tests.csv`.
+- **Map:** JSON / Mermaid / DOT.
+- **Suite:** zip.
 
-**Phase 2: Audit actions**
-1. Findings model, generic findings table component, live findings feed.
-2. A3 Console/network and A4 SEO (cheapest, and they prove out the collector pattern).
-3. A2 Links, A8 Security headers.
-4. A5 Accessibility (axe), A6 Performance.
-5. A7 Responsive screenshots.
-   ✅ *Exit:* the "Full audit" preset runs end to end against a real site.
+A **summary-only** toggle hides selectors and rule IDs for a non-technical audience.
+
+---
+
+## 12. Dependencies
+
+| Package | For |
+|---|---|
+| `playwright` (existing) + `npx playwright install firefox webkit` | rendering; cross-browser |
+| `@axe-core/playwright` | a11y |
+| `lighthouse` (run with Playwright's Chromium via `chrome-launcher`) | performance |
+| `pixelmatch`, `pngjs` | visual regression |
+| `fast-xml-parser` (+ Node `zlib`) | sitemap.xml / .gz |
+| `cytoscape` | graph view + report graph image |
+| `zod` | request, LLM-output and settings validation |
+| `archiver` | suite.zip |
+| `vitest` (dev) | unit tests |
+| **OWASP ZAP** (optional, external, e.g. `docker run zaproxy/zap-stable` with the API enabled) | `injection` action, full mode |
+
+---
+
+## 13. Build phases
+
+This follows the recommended order: cheap tests first (smoke, links, form validation), then flows, a11y and security. Each phase ends in a working app you can demo.
+
+**Phase 0: Foundation**
+- RunManager, EventLog (ndjson + replay), `run.json`, action registry + DAG, per-run dirs, files route.
+- **Safety framework:** tiers, attestation, approved targets, dangerous-action guard, mutating-request guard, redaction. This ships *before* any interactive action.
+- Headless by default + Watch mode. Delete the stale `src/PLAN.md`.
+
+**Phase 1: Mapping**
+- `discover`: robots.txt + sitemap.xml + rendered BFS, URL templating, found-via.
+- `extract`: full field metadata, forms with action/method, global elements.
+- Map outputs: JSON/Mermaid/DOT. Graph view (pages + link edges for now).
+- New run page, run dashboard, history. CLI `npm run map`.
+- ✅ *Exit:* URL in → live map → JSON/Mermaid/DOT out.
+
+**Phase 2: Starter tests**
+- Findings model + table, step format + interpreter + compiler (port v1 `testGenerator.ts`).
+- `smoke`, `links`, `form-validation`, `headers`.
+- Port `ai-plan` + `review` + `export-suite` + `run-suite` from v1.
+- ✅ *Exit:* "Starter tests" preset runs end to end, and the exported suite passes in plain Playwright.
 
 **Phase 3: Report**
-1. `ReportBuilder` → `report.json` (scores, top issues, per-page index).
-2. React report template → in-app `/runs/:id/report` + self-contained HTML export.
-3. PDF via Playwright, CSV export, download buttons in the dashboard and history.
-4. Optional LLM-written executive summary.
-   ✅ *Exit:* every run produces a detailed report in 4 formats.
+- ReportBuilder, in-app report, HTML/PDF/JSON/CSV, summary-only toggle.
+- ✅ *Exit:* every run produces a detailed report, and every later action automatically adds a section.
 
-**Phase 4: Polish & robustness**
-1. Design pass (theme, dark mode, empty/error states, responsive dashboard).
-2. Retry one action; continue-on-failure semantics; politeness delay and robots.txt.
-3. Run comparison: diff findings between two runs of the same URL (new / fixed / unchanged), using the stable finding IDs.
+**Phase 4: Flows, auth & robustness**
+- Auth profiles (record/import/scripted), dual-identity crawl, session-expiry handling.
+- `flows` explorer (state graph, modals, network capture, dummy data + fixtures) and graph view with flow selection.
+- `flow-tests`, `negative-paths`, `fuzz`.
+- ✅ *Exit:* signup → login → checkout-style paths are mapped, saved and tested, with dangerous actions visibly skipped.
 
-**Later (not in scope now):** scheduled runs, auth-gated crawling (login script), Lighthouse,
-multi-user deployment (real job queue + DB), and a CI mode (`npx site-explorer run <url> --actions …`
-that reuses the same RunManager).
+**Phase 5: Non-functional**
+- `a11y` (axe + keyboard pass), `performance` (Lighthouse), `responsive` (3 browsers × 3 sizes), `visual` (baselines + diffs).
 
----
+**Phase 6: Security**
+- `auth-checks` (logged-out + two-user IDOR), `injection` (built-in light checks, then ZAP integration, Burp export), `rate-limits`.
 
-## 11. Testing strategy
+**Phase 7: Maintenance & polish**
+- `map-diff` + findings diff + compare view.
+- "Regression check after deploy" preset, design pass, performance tuning (parallel browser-free work).
 
-- **Fixture site:** `tests/fixtures/site/` is a small static site with *known* problems:
-  a broken link, a redirect chain, a console error, a 404 image, an image without alt, a
-  low-contrast button, a missing meta description, duplicate titles, a slow asset, and
-  missing security headers. A test server serves it on a random port. Every action is
-  asserted against this ground truth, so tests never depend on live sites.
-- **Unit (vitest):** DAG resolution (prerequisites auto-added, cycles rejected), event-log
-  replay, finding ID stability, severity/score mapping, report aggregation, and CSV escaping.
-- **Integration:** each action runs headless against the fixture and its `result.json` is
-  checked against snapshots.
-- **E2E (Playwright driving our own app):** start a "Full audit" + "Test generation" run on
-  the fixture, refresh mid-run (it must resume), approve the review gate, wait for
-  completion, open the report, and download the PDF (non-empty, page count > 1).
-- **Manual smoke** against the real sites used in v1 (caesarstone, loreal) before each phase is closed.
+**Later:** scheduled re-crawls after deploys (webhook trigger), multi-user hosting (real queue + DB + auth), CI GitHub Action wrapping the CLI.
 
 ---
 
-## 12. Risks & mitigations
+## 14. Testing strategy
+
+- **Fixture app** (`tests/fixtures/app/`): a small Express app with *known* ground truth:
+  - sitemap.xml/robots.txt (including a sitemap-only page)
+  - a JS-rendered page that is invisible to a plain fetch
+  - forms with required, pattern and length rules, plus one with **missing** server-side validation
+  - a modal, XHR calls, and a signup → login → checkout flow
+  - a **"Delete account" button** that must be skipped and that fails the test if it's ever hit
+  - a broken link, a redirect chain, a console error, a 404 image
+  - an a11y contrast error, a slow page, a layout break at phone width
+  - a missing CSP and an insecure cookie
+  - a protected page reachable logged-out (auth bug), an IDOR endpoint
+  - a reflected-XSS field, and no rate limit on login
+
+  Every action is asserted against this ground truth, so tests never depend on live sites.
+- **Unit (vitest):**
+  - DAG resolution, safety gate decisions, denylist matching, request redaction
+  - URL templating, dummy-data generation, step compiler output (snapshot)
+  - event replay, finding-ID stability, map-diff, report aggregation, CSV escaping
+- **Integration:** each action runs headless against the fixture app, and its `result.json` is checked.
+- **E2E (Playwright driving our own app):**
+  1. start "Starter tests" + "Functional + flows" on the fixture
+  2. refresh mid-run (it must resume)
+  3. approve the review gate
+  4. check that the Delete button was never clicked
+  5. open the report and download the PDF and suite.zip
+  6. run the exported suite
+- **Real-world smoke:** each phase is checked against a permitted public demo app before it's
+  closed. ParaBank is a demo bank built for testing; you already have a `paraBank` repo. The
+  v1 reference sites are used only for 🟢 passive actions.
+
+---
+
+## 15. Risks & mitigations
 
 | Risk | Mitigation |
 |---|---|
-| A long run dies if the Next dev server restarts | The event log and `run.json` are on disk. On boot, runs marked `running` become `interrupted` with a "Resume" button that re-runs from the first unfinished action. |
-| Heavy collectors (axe, perf) slow the crawl | Collectors are opt-in. Per-collector timings are logged. axe is limited to visible/main content where possible. |
-| External link checks hammer third-party sites | Off by default, low concurrency, per-host rate limit, cache. |
-| LLM cost surprises | Estimate shown before start (pages × calls). Per-run cap on analyzed pages. |
-| Live-site flakiness (carousels, A/B) | Documented in the report's limitations. Visual checks are flagged as such. |
-| Very large sites | Hard caps (max pages/depth) stay. Streaming writes; the report paginates the appendix. |
+| State explosion in `flows` | URL templating, global-element dedupe, caps (states, actions per state, depth, time budget), "skipped-limit" edges shown in the map |
+| Destructive side effects | Safety framework in phase 0; safe mode aborts unapproved mutating requests; staging recommendation; fixture test that fails if Delete is clicked |
+| Session expires mid-run | Expiry detection, scripted re-login or pause for input |
+| Long runs vs a dev-server restart | Disk-backed events/state, `interrupted` → Resume |
+| Flaky live sites (carousels, A/B tests) | Visual masks and thresholds, retries for network-flaky checks only, caveats in the report |
+| Lighthouse/ZAP are heavy | Page caps, opt-in, ZAP optional with built-in fallback |
+| Legal/ToS exposure | Attestation, approved targets for 🔴, politeness defaults, robots option |
 
 ---
 
-## 13. Open questions for you
+## 16. Open questions
 
-1. **The action list:** please paste the list you meant. The table in §2 is my proposal and can be swapped.
-2. **Report audience:** a technical report (selectors, rule IDs), a client-facing one, or
-   both (a "summary only" toggle)? This affects the template more than anything else.
-3. **Visible browser:** keep headful as the default (as in v1), or default to headless with
-   a "watch" toggle? Headless is needed for the parallelism planned in later phases.
-4. **Deployment:** stays a local single-user tool? If it should be hosted or shared, the
-   RunManager needs a real queue and storage, and auth is needed. That's a different phase 0.
-5. **LLM provider default:** Anthropic or OpenRouter (the `feature/free-openrouter-default` branch is unmerged).
+1. **Report audience:** technical, client-facing, or both (summary-only toggle planned)?
+2. **Deployment:** stays a local single-user tool? Hosting changes Phase 0 (queue, DB, app auth).
+3. **Targets:** do you have a **staging URL** and **two test accounts** for the flow, auth and IDOR work? Which site should we use first?
+4. **ZAP:** is Docker available where this runs (for full `injection` mode), or should we start with the built-in light checks only?
+5. **LLM default:** Anthropic or OpenRouter? (`feature/free-openrouter-default` is unmerged.) The LLM is optional everywhere except `ai-plan`.
