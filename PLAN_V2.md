@@ -336,9 +336,11 @@ the app reports and what CI runs.
    - 🟢 passive: attestation only.
    - 🟡 interactive: attestation, plus a warning banner that recommends a **staging copy**,
      plus the dangerous-action guard (always on).
-   - 🔴 intrusive: the target host must be on the **approved targets** list (`data/settings.json`,
-     managed in a Settings page and empty by default), *and* you type the hostname to confirm
-     per run. Request caps apply (rate-limit max 100; ZAP scan policy defaults to "light").
+   - 🔴 intrusive: **runs whenever you ask for it**, on any host, production included. "Asking"
+     means an explicit opt-in per run: you select the 🔴 action(s), tick *"Run intrusive
+     tests against this site"*, and type the hostname to confirm. Nothing intrusive ever runs
+     from a preset alone or without that confirmation, and the opt-in doesn't carry over to
+     the next run (re-run asks again). Request caps still apply (rate-limit default 10, max 100).
 3. **Dangerous-action guard** (`src/lib/safety/guard.ts`), applied to every click and submit
    from every engine. It skips any element whose label, href or form action matches a
    configurable denylist: *delete, remove, destroy, cancel (subscription/order/account),
@@ -368,12 +370,31 @@ its host as `staging` or `demo` in Settings. On a production host:
   - `fuzz` types into fields and checks client-side behaviour, but any submit is aborted.
   - `negative-paths` is limited to back, refresh and expired session on read-only flows.
   - `flow-tests` runs only flows that contain no submit edges.
-- 🔴 **intrusive** actions (`injection`, `rate-limits`, and the IDOR part of `auth-checks`) are **blocked on production hosts**. They're only available on hosts marked `staging`/`demo` *and* on the approved targets list. The logged-out half of `auth-checks` (plain GETs) is treated as 🟢 and allowed.
+- **Full interactive mode on request:** a per-run *"Allow form submissions on this site"*
+  opt-in lifts read-only mode. Valid form submits, fuzz submits and submit-containing flows
+  then run, still under the dangerous-action guard.
+- 🔴 **intrusive** actions (`injection`, `rate-limits`, and the IDOR part of `auth-checks`)
+  are **off by default and run when you ask for them**, through the per-run opt-in and
+  hostname confirmation in §6. On a production host the confirm dialog also lists exactly
+  what will be sent (payload types, number of requests, which forms). These safeguards stay
+  on even when you've opted in:
+  - **Harmless payloads only:** unique XSS marker strings and quote characters for SQL
+    error detection. No destructive SQL, no stored payloads beyond the marker, no file
+    uploads, no DoS-level volume.
+  - The **dangerous-action guard stays active**. You can lift it only per element, from the
+    graph view, and only for that run.
+  - Request caps and per-host pacing still apply.
+  - A **Stop** button aborts immediately (closes the browser and cancels in-flight requests).
+
+  The logged-out half of `auth-checks` (plain GETs) is treated as 🟢 and always allowed.
 - Full interactive and intrusive behaviour is developed and verified against the **local
   fixture app** (§14) and a **public test demo** (ParaBank, which is built to be tested),
   marked `demo`.
 
-When the target is production, the report states it and lists which checks ran in read-only mode or were blocked.
+When the target is production, the report says so and lists which checks ran in read-only
+mode. If intrusive tests or form submissions ran, it shows a prominent notice: *"Intrusive
+tests were run against production at the user's request on <date>"*, with the confirmed
+hostname and the opt-ins used.
 
 **Known limits** (also printed in every report): fully automatic mapping misses pages that
 need real data, multi-step flows with business conditions, and hidden states (feature flags,
@@ -406,7 +427,7 @@ needs **two profiles** (user A and user B).
 
 ```
 data/
-  settings.json                    # approved targets, defaults, denylist additions
+  settings.json                    # host labels (production/staging/demo), defaults, denylist additions
   auth/<profile>.json              # storageState (gitignored, never in reports)
   fixtures/<host>.json             # per-site dummy-data overrides
   runs/<runId>/
@@ -446,7 +467,7 @@ its own config inside `suite/`, so runs never mix.
 | GET | `/api/runs/:id/suite.zip` | Exported Playwright suite |
 | DELETE | `/api/runs/:id` | Delete the run |
 | CRUD | `/api/auth-profiles`, `/api/auth-profiles/record` | Auth profiles (record = headful login session) |
-| GET/PUT | `/api/settings` | Approved targets, defaults, denylist |
+| GET/PUT | `/api/settings` | Host labels, defaults, denylist |
 
 The v1 routes (`/api/explore`, `/api/analyze`, `/api/generate-tests`, `/api/run-tests`,
 `/api/screenshot`) are removed once their logic lives in actions.
@@ -462,8 +483,8 @@ The current 401-line `src/app/page.tsx` is split into components and routes:
   action showing its tier badge, a "requires" badge such as *needs auth profile*, *needs
   baseline* or *needs ZAP*, and an ⚙ options expander), **presets**, crawl settings (max
   pages/depth/states, include/exclude, delay, robots, Watch mode, browsers, devices), the
-  **safety panel** (attestation; staging warning for 🟡; approved-target check and hostname
-  confirm for 🔴), and an estimate ("~40 pages · ~300 actions · ~1,200 requests · ~6 min").
+  **safety panel** (attestation; staging warning and an optional "allow form submissions" opt-in
+  for 🟡; the intrusive opt-in, payload/request summary and hostname confirm for 🔴), and an estimate ("~40 pages · ~300 actions · ~1,200 requests · ~6 min").
   Then **Start**.
 - **`/runs/:id` Run dashboard:** header (status, elapsed time/ETA, overall progress,
   Cancel/Resume/Re-run/Report). An **action timeline** rail shows per-action progress and its
@@ -478,7 +499,7 @@ The current 401-line `src/app/page.tsx` is split into components and routes:
   - *Log.*
 - **`/runs` History:** filter by host; open, re-run, set baseline, compare two runs (opens the map-diff view), delete.
 - **`/runs/:id/report`:** report view with downloads.
-- **`/settings`:** approved targets, auth profiles, denylist, dummy-data fixtures, LLM/ZAP status.
+- **`/settings`:** host labels (production/staging/demo), auth profiles, denylist, dummy-data fixtures, LLM/ZAP status.
 
 Design: one CSS-variables theme with light and dark modes. Charts are inline SVG (score
 dials, severity bars), so there's no chart library. Cytoscape is the only heavy UI dependency.
@@ -559,7 +580,7 @@ This follows the recommended order: cheap tests first (smoke, links, form valida
 
 **Phase 0: Foundation**
 - RunManager, EventLog (ndjson + replay), `run.json`, action registry + DAG, per-run dirs, files route.
-- **Safety framework:** tiers, attestation, approved targets, dangerous-action guard, mutating-request guard, redaction. This ships *before* any interactive action.
+- **Safety framework:** tiers, attestation, per-run opt-ins (form submissions, intrusive) with hostname confirmation, dangerous-action guard, mutating-request guard, redaction. This ships *before* any interactive action.
 - Headless by default + Watch mode. Delete the stale `src/PLAN.md`.
 
 **Phase 1: Mapping**
@@ -590,10 +611,11 @@ This follows the recommended order: cheap tests first (smoke, links, form valida
 
 **Phase 6: Security**
 - `auth-checks`: the logged-out part runs on any host with an auth profile. Two-user IDOR
-  is on `demo`/`staging` hosts only, and needs two accounts (fixture app + ParaBank, which
-  allows free signups).
+  needs two accounts (developed on the fixture app + ParaBank, which allows free signups).
 - `injection`: built-in light checks + HAR/URL-list export.
-- `rate-limits`: `demo`/`staging` hosts only.
+- `rate-limits`.
+- All three run on any host when you opt in per run (§6). They're developed against the
+  fixture app and ParaBank first.
 
 **Phase 7: Maintenance & polish**
 - `map-diff` + findings diff + compare view.
@@ -635,8 +657,10 @@ CLI. Multi-user hosting is out of scope (decided: local single-user tool).
 - **Real-world smoke:** with no staging environment, 🟡/🔴 behaviour is verified only
   against the fixture app and **ParaBank** (a public demo bank built for testing; you
   already have a `paraBank` repo). Real production sites, including the v1 reference sites,
-  get 🟢 passive actions and 🟡 read-only mode (§6.1) only. Each phase is closed only after
-  a run against a production site shows that **zero** mutating requests went out.
+  get 🟢 passive actions and 🟡 read-only mode (§6.1) during development. Each phase is
+  closed only after a run against a production site *without* opt-ins shows that **zero**
+  mutating requests went out. E2E tests also check that 🔴 actions are refused without the
+  opt-in and hostname confirmation, and run with them.
 
 ---
 
@@ -650,7 +674,7 @@ CLI. Multi-user hosting is out of scope (decided: local single-user tool).
 | Long runs vs a dev-server restart | Disk-backed events/state, `interrupted` → Resume |
 | Flaky live sites (carousels, A/B tests) | Visual masks and thresholds, retries for network-flaky checks only, caveats in the report |
 | Lighthouse/ZAP are heavy | Page caps, opt-in, ZAP optional with built-in fallback |
-| Legal/ToS exposure | Attestation, approved targets for 🔴, politeness defaults, robots option |
+| Legal/ToS exposure | Attestation, explicit per-run opt-in + hostname confirmation for 🔴, politeness defaults, robots option |
 
 ---
 
@@ -660,7 +684,8 @@ CLI. Multi-user hosting is out of scope (decided: local single-user tool).
 |---|---|---|---|
 | 1 | Report audience | **Both** | Client and technical editions from one `report.json` (§11) |
 | 2 | Deployment | **Local, single user** | In-process RunManager, JSON on disk, no app login, no DB or queue |
-| 3 | Staging environment | **None** | Production-safe defaults: read-only 🟡, 🔴 blocked on production; full behaviour verified on the fixture app + ParaBank (§6.1, §14) |
+| 3 | Staging environment | **None** | Production-safe *defaults*: 🟡 read-only, 🔴 off; full behaviour verified on the fixture app + ParaBank (§6.1, §14) |
+| 6 | Intrusive tests | **Allowed when you ask** | Per-run opt-in + hostname confirmation on any host, production included. Harmless payloads, caps, the guard and a Stop button stay on, and the report records it (§6, §6.1). Form submissions on production work the same way. |
 | 4 | Docker / ZAP | **Not available now** | `injection` uses built-in light checks + HAR export; ZAP moved to *Later* (§2.5, §12) |
 | 5 | LLM provider | **Anthropic** | Anthropic default, OpenRouter optional fallback; the free-OpenRouter branch isn't merged (§12) |
 
