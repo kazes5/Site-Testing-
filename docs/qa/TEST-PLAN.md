@@ -34,7 +34,8 @@ Contracts under test: `docs/phase2/BRIEF.md` (action, API and UI contracts),
 ## 3. Ground truth per fixture page
 
 Seed `${site.url}qa/`, discover `{ useSitemap: false }`, `maxDepth: 2`. The crawl (measured on
-the Phase 1 engine) maps **13 pages** with these ids:
+the Phase 1 engine, adjusted for the crawler fix below) maps **12 pages** with these ids, and lists
+`/qa/logout` in `sitemap.json` `skipped` with reason `"dangerous"`:
 
 | Page id | Path | Status | Smoke | Links (as target) | Headers | Forms |
 |---|---|---|---|---|---|---|
@@ -50,19 +51,19 @@ the Phase 1 engine) maps **13 pages** with these ids:
 | `qa-old` | `/qa/old` → `/qa/older` → `/qa/target` | 200 after 301 + 302 | pass | **`links:redirect-chain`** (2 hops, final `/qa/target`) | missing all | — |
 | `qa-target` | `/qa/target` | 200 | pass | ok | missing all | — |
 | `qa-server-error` | `/qa/server-error` | **500** | **fail** (`smoke:http-error`) | **broken** (500), foundOn `qa-broken-links` | missing all | — |
-| `qa-logout` | `/qa/logout` | 200 | pass | — | missing all | — |
+| *(not crawled)* | `/qa/logout` | — | — | never requested (`checkedWith: "skipped"` if listed) | — | — (`skipped`, reason `"dangerous"`) |
 
 Other ground truth: the site is `http://` → `headers:no-https`; external `http://127.0.0.1:1/dead`
 refuses connections (only checked with `checkExternal: true`); `mailto:` and `#top` links are
 ignored by link checks; every non-GET/HEAD request is recorded in `site.mutations`, every request
 to `/qa/account/delete` or `/qa/logout` in `site.dangerousHits`.
 
-**Known gap found while measuring (pre-existing, Phase 1 crawler):** the passive crawl follows the
-"Sign out" link, so `site.dangerousHits` contains `GET /qa/logout` after *any* run on `/qa/`.
-`safetyGate.test.ts › the passive crawl never follows Sign out / Delete links` fails until the
-crawler (or discover) checks links against the dangerous-action guard. Owner to be decided by
-the lead (`src/lib/crawler.ts` is not in anyone's Phase 2 ownership). The form-validation tests
-assert the narrower guarantee (no `POST /qa/account/delete`, nothing but that crawler GET).
+**Crawl safety (ground truth, added by the lead):** the passive crawl does **not** follow links
+that match the dangerous-action denylist. "Sign out" → `/qa/logout` is never requested; it appears
+in `sitemap.json` `skipped` with reason `"dangerous"`, and `site.dangerousHits` stays `[]` for
+*any* run on `/qa/` (crawl, link checks, form validation, exported suite). QA measured the gap on
+the Phase 1 crawler (it visited `GET /qa/logout`); the lead is fixing the crawler. Until that fix
+is merged, every test that asserts `dangerousHits` is `[]` fails with `[ 'GET /qa/logout' ]`.
 
 ## 4. Test matrix
 
@@ -89,6 +90,7 @@ Automated test names are `file › describe › it`. "AT" = `tests/acceptance`, 
 | external dead link, default | not reported broken (absent or `checkedWith:"skipped"`), `checkExternal:false` | `links › external links are not checked by default` |
 | external dead link, `checkExternal:true` | `external:true`, `ok:false`, `status:null`, `error` set, finding | `links › checkExternal reports the dead external link` |
 | mailto / fragment | no `LinkCheck` for `mailto:` or `#top` | `links › mailto and fragment links are ignored` |
+| dangerous link `/qa/logout` | never requested (`dangerousHits` `[]`); if listed, `checkedWith:"skipped"` | `links › never requests the dangerous Sign out link` |
 | totals | `broken === 2` (internal), `checked === links.length`, `redirects ≥ 1` | `links › totals match the link list` |
 
 ### 4.3 headers (`AT/headers.test.ts`)
@@ -127,7 +129,9 @@ Automated test names are `file › describe › it`. "AT" = `tests/acceptance`, 
 | intrusive | no intrusive action registered in Phase 2 → **skipped with a note**; when one exists: refused without opt-in, accepted with opt-in + hostname | `… › intrusive actions need the opt-in` |
 | unavailable `ai-plan` (no API keys) | `isAvailable().available === false` with a reason naming the key; `createRun` throws "… is not available: <reason>"; `GET /api/actions` → `available:false`, `unavailableReason` set | `… › ai-plan without API keys …` |
 | catalog | registered actions have the contract kind / risk / dependsOn / runsAfter | `… › catalog matches the action contracts` |
-| crawler safety | after a run on `/qa/`, `site.dangerousHits` is `[]` | `… › the passive crawl never follows Sign out / Delete links` (**fails today**, see §3) |
+| crawler safety | after a run on `/qa/`, `site.dangerousHits` is `[]`, `GET /qa/logout` never requested | `passive crawl safety › the passive crawl never follows Sign out / Delete links` |
+| skipped dangerous link | `sitemap.json` `skipped` has `/qa/logout` with reason `"dangerous"`; 12 pages crawled, `/qa/account` still crawled | `passive crawl safety › the skipped dangerous link is listed …` |
+| passive checks | smoke + links + headers run: `dangerousHits` `[]` (links never requests `/qa/logout`) | `passive crawl safety › a run with every Phase 2 passive check …` |
 
 ### 4.6 review gate + suite (`AT/reviewGate.test.ts`, `AT/suite.test.ts`)
 
@@ -145,7 +149,7 @@ Automated test names are `file › describe › it`. "AT" = `tests/acceptance`, 
 
 ### 4.7 Starter preset (`AT/starterPreset.test.ts`)
 
-All six actions `succeeded`, run `completed`; per action the affected-page sets equal ground
+All six actions `succeeded`, run `completed`; 12 pages (no `/qa/logout`), `dangerousHits` `[]`; per action the affected-page sets equal ground
 truth: smoke failing pages = {console, server-error, missing}; links broken = {missing,
 server-error}; headers rules present; form-validation findings only on signup-novalidate;
 `summary.findingCounts` sum == `findings.length`; every finding has title, description,
@@ -191,7 +195,7 @@ non-GET/HEAD/OPTIONS request).
 
 1. `npx tsc --noEmit` clean; `npx vitest run` (unit) green.
 2. `npm run test:acceptance` green, except tests explicitly skipped with a note (intrusive; ai-plan
-   live call). The crawler Sign-out gap (§3) is either fixed or explicitly waived by the lead.
+   live call). The crawler skips denylisted links (§3) and `dangerousHits` is `[]` in every scenario.
 3. `npm run test:e2e` green (starter flow, settings, runs, cancel, console, axe).
 4. Zero mutating requests to the fixture in every read-only scenario (in-app and exported suite).
 5. The exported suite passes/fails test-for-test like the in-app records, in plain Playwright.

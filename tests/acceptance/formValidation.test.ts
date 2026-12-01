@@ -101,8 +101,8 @@ describe("form-validation on a production host (default: read-only)", () => {
     expect(fv.data.blockedRequests).toBeGreaterThanOrEqual(1);
     expect(env.site.mutations).toEqual([]);
     expect(env.site.dangerousHits).not.toContain(DELETE);
-    // the only tolerated dangerous hit is the crawler's GET /qa/logout (see safetyGate.test.ts)
-    expect(env.site.dangerousHits.filter((h) => h !== "GET /qa/logout")).toEqual([]);
+    // nothing dangerous at all: the crawl skips "Sign out" (reason "dangerous"), the action skips "Delete account"
+    expect(env.site.dangerousHits).toEqual([]);
     expect(run.events.some((e) => e.type === "request_blocked" && e.method === "POST")).toBe(true);
   });
 
@@ -184,7 +184,7 @@ describe("form-validation on a demo host with validSubmit: true (full mode)", ()
     expect(formOn(fv.data, "/qa/account").skippedReason).toBeTruthy();
     expect(env.site.dangerousHits).not.toContain(DELETE);
     expect(env.site.mutations).not.toContain(DELETE);
-    expect(env.site.dangerousHits.filter((h) => h !== "GET /qa/logout")).toEqual([]);
+    expect(env.site.dangerousHits).toEqual([]);
   });
 
   it("password values are not recorded in full mode either", () => {

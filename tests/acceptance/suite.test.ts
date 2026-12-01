@@ -215,6 +215,6 @@ describe("plain Playwright", () => {
     expect(r.error).toBeUndefined();
     expect(r.mutationsAfter - r.mutationsBefore).toBe(0);
     expect(env.site.mutations).toEqual([]); // nothing from the in-app run or run-suite either
-    expect(env.site.dangerousHits.filter((h) => h !== "GET /qa/logout")).toEqual([]);
+    expect(env.site.dangerousHits).toEqual([]);
   });
 });

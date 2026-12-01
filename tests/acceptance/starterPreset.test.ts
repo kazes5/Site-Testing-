@@ -32,7 +32,10 @@ describe("Starter tests preset", () => {
     for (const a of run.state.actions) expect(`${a.id}: ${a.status}${a.error ? ` (${a.error})` : ""}`).toBe(`${a.id}: succeeded`);
     expect(run.state.status).toBe("completed");
     expect(run.state.safety).toMatchObject({ hostLabel: "production", interactiveMode: "read-only" });
-    expect(run.sitemap().pages).toHaveLength(13);
+    // 12 pages: /qa/logout ("Sign out") is skipped as dangerous, never crawled
+    expect(run.sitemap().pages).toHaveLength(12);
+    expect(run.sitemap().pages.some((p) => pathOf(p.url) === "/qa/logout")).toBe(false);
+    expect(env.site.dangerousHits).toEqual([]);
   });
 
   it("smoke: exactly /qa/console, /qa/server-error and /qa/missing fail", () => {
@@ -71,7 +74,7 @@ describe("Starter tests preset", () => {
     expect(fv.data.forms.find((f) => f.formId === "delete-account")?.skippedReason).toBeTruthy();
     expect(fv.data.mutatingRequestsSent).toBe(0);
     expect(env.site.mutations).toEqual([]);
-    expect(env.site.dangerousHits).not.toContain("POST /qa/account/delete");
+    expect(env.site.dangerousHits).toEqual([]);
   });
 
   it("finding counts per action match the summaries; every finding is complete", () => {

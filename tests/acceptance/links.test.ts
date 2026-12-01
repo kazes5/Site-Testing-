@@ -106,4 +106,13 @@ describe("links", () => {
   it("is passive: sends no mutating request", () => {
     expect(env.site.mutations).toEqual([]);
   });
+
+  it("never requests the dangerous Sign out link (/qa/logout)", () => {
+    // the crawl skips it (reason "dangerous"); the link checker must not request it either
+    expect(env.site.dangerousHits).toEqual([]);
+    for (const data of [links.data, linksExt.data]) {
+      const logout = data.links.find((l) => samePath(l.url, "/qa/logout"));
+      if (logout) expect(logout.checkedWith).toBe("skipped");
+    }
+  });
 });

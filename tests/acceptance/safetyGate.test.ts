@@ -154,12 +154,34 @@ describe("safety gate", () => {
 });
 
 describe("passive crawl safety", () => {
+  // Ground truth (lead, Phase 2): the crawl checks links against the dangerous-action denylist;
+  // matching links ("Sign out" → /qa/logout) are not visited and are listed in sitemap.json
+  // `skipped` with reason "dangerous".
   it("the passive crawl never follows Sign out / Delete links (fixture dangerousHits stays empty)", async () => {
     const run = await runQa(env, ["discover"]);
     expect(run.state.status).toBe("completed");
     expect(env.site.mutations).toEqual([]);
-    // Known gap (pre-existing, Phase 1 crawler): the BFS crawl visits /qa/logout via the
-    // "Sign out" link. Fix: check links against the dangerous-action guard before crawling.
     expect(env.site.dangerousHits).toEqual([]);
+    expect(env.site.requests).not.toContain("GET /qa/logout");
+  });
+
+  it('the skipped dangerous link is listed in sitemap.json with reason "dangerous"', async () => {
+    const run = await runQa(env, ["discover"]);
+    const sm = run.sitemap();
+    expect(sm.pages.map((p) => new URL(p.url).pathname)).not.toContain("/qa/logout");
+    const skipped = (sm.skipped ?? []).filter((s) => new URL(s.url).pathname === "/qa/logout");
+    expect(skipped, JSON.stringify(sm.skipped)).toHaveLength(1);
+    expect(skipped[0].reason as string).toBe("dangerous"); // SkipReason gains "dangerous" with the crawler fix
+    // the rest of the QA section is still crawled (12 pages)
+    expect(sm.pages).toHaveLength(12);
+    expect(sm.pages.map((p) => new URL(p.url).pathname)).toContain("/qa/account");
+    expect(env.site.dangerousHits).toEqual([]);
+  });
+
+  it("a run with every Phase 2 passive check still never hits a dangerous URL", async () => {
+    await runQa(env, ["smoke", "links", "headers"]);
+    // links must not request /qa/logout either (it is never checked, or reported as skipped)
+    expect(env.site.dangerousHits).toEqual([]);
+    expect(env.site.mutations).toEqual([]);
   });
 });
