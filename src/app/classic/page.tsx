@@ -174,8 +174,10 @@ export default function ClassicFlow() {
         <h2>1. Explore a site</h2>
         <div className="form-row">
           <div className="field">
-            <label>URL</label>
+            <label htmlFor="classic-url">URL</label>
             <input
+              id="classic-url"
+              type="url"
               className="url-input"
               placeholder="https://example.com"
               value={url}
@@ -184,8 +186,9 @@ export default function ClassicFlow() {
             />
           </div>
           <div className="field">
-            <label>Max pages</label>
+            <label htmlFor="classic-max-pages">Max pages</label>
             <input
+              id="classic-max-pages"
               type="number"
               value={maxPages}
               onChange={(e) => setMaxPages(Number(e.target.value))}
@@ -193,8 +196,9 @@ export default function ClassicFlow() {
             />
           </div>
           <div className="field">
-            <label>Max depth</label>
+            <label htmlFor="classic-max-depth">Max depth</label>
             <input
+              id="classic-max-depth"
               type="number"
               value={maxDepth}
               onChange={(e) => setMaxDepth(Number(e.target.value))}
@@ -209,8 +213,8 @@ export default function ClassicFlow() {
             {exploring ? "Exploring…" : "Explore"}
           </button>
           {exploring && (
-            <span className="status-live">
-              <span className="dot" />{" "}
+            <span className="status-live" role="status">
+              <span className="dot" aria-hidden />{" "}
               {watch ? "browser window is open — watch it navigate" : "exploring in a headless browser…"}
             </span>
           )}
@@ -221,14 +225,14 @@ export default function ClassicFlow() {
         <section className="panel">
           <h2>Sitemap ({pages.length}{sitemap ? "" : "…"})</h2>
           {cookieDismissals.length > 0 && (
-            <p className="empty-hint">
+            <p className="empty-hint" role="status">
               Dismissed cookie consent banner on {cookieDismissals.length} page(s)
             </p>
           )}
           <div className="sitemap-grid">
             {pages.map((p) => (
               <div className="page-card" key={p.id}>
-                {runId && <img src={`/api/runs/${runId}/files/screenshots/${encodeURIComponent(p.id)}.png`} alt={p.title} />}
+                {runId && <img src={`/api/runs/${runId}/files/screenshots/${encodeURIComponent(p.id)}.png`} alt={`Screenshot of ${p.title || p.url}`} />}
                 <div className="meta">
                   <div className="title">{p.title || p.id}</div>
                   <div className="url">{p.url}</div>
@@ -248,16 +252,16 @@ export default function ClassicFlow() {
 
       {plan && (
         <section className="panel">
-          <div className="tabs">
-            <button className={tab === "plan" ? "active" : ""} onClick={() => setTab("plan")}>Test Plan</button>
-            <button className={tab === "files" ? "active" : ""} onClick={() => setTab("files")}>Generated Tests</button>
-            <button className={tab === "results" ? "active" : ""} onClick={() => setTab("results")}>Results</button>
+          <div className="tabs" role="group" aria-label="Classic flow steps">
+            <button className={tab === "plan" ? "active" : ""} aria-pressed={tab === "plan"} onClick={() => setTab("plan")}>Test Plan</button>
+            <button className={tab === "files" ? "active" : ""} aria-pressed={tab === "files"} onClick={() => setTab("files")}>Generated Tests</button>
+            <button className={tab === "results" ? "active" : ""} aria-pressed={tab === "results"} onClick={() => setTab("results")}>Results</button>
           </div>
 
           {tab === "plan" && (
             <div>
               {plan.pages.length > 0 && plan.pages.every((pp) => pp.error) && (
-                <p style={{ color: "#c0392b" }}>
+                <p className="error-box" role="alert">
                   Analysis failed on every page — check the server logs and your
                   ANTHROPIC_API_KEY in .env.local (the .env.example placeholder
                   will fail with a 401).
@@ -266,11 +270,13 @@ export default function ClassicFlow() {
               <table className="plan-table">
                 <thead>
                   <tr>
-                    <th style={{ width: 24 }}></th>
-                    <th>Component / Test case</th>
-                    <th style={{ width: 90 }}>Type</th>
-                    <th style={{ width: 70 }}>Priority</th>
-                    <th>Expected result</th>
+                    <th scope="col" style={{ width: 24 }}>
+                      <span className="visually-hidden">Include</span>
+                    </th>
+                    <th scope="col">Component / Test case</th>
+                    <th scope="col" style={{ width: 90 }}>Type</th>
+                    <th scope="col" style={{ width: 70 }}>Priority</th>
+                    <th scope="col">Expected result</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -282,7 +288,7 @@ export default function ClassicFlow() {
                       {pp.error && (
                         <tr key={`${pp.pageId}-error`}>
                           <td></td>
-                          <td colSpan={4} style={{ color: "#c0392b" }}>
+                          <td colSpan={4} className="bad">
                             Analysis failed: {pp.error}
                           </td>
                         </tr>
@@ -296,6 +302,7 @@ export default function ClassicFlow() {
                                   type="checkbox"
                                   checked={tc.included}
                                   onChange={() => toggleCase(pp.pageId, ci, tc.id)}
+                                  aria-label={`Include: ${c.name} — ${tc.description}`}
                                 />
                               </td>
                               <td>
@@ -342,7 +349,7 @@ export default function ClassicFlow() {
           {tab === "results" && (
             <div>
               {runError ? (
-                <pre style={{ color: "#c0392b", whiteSpace: "pre-wrap" }}>{runError}</pre>
+                <pre className="test-error" role="alert">{runError}</pre>
               ) : results.length === 0 ? (
                 <p className="empty-hint">No results yet — run the generated tests.</p>
               ) : (

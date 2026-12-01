@@ -1,0 +1,1148 @@
+{
+  "base": "http://localhost:3201",
+  "run": "run-1796115398411-80135d",
+  "tag": "before",
+  "at": "2026-12-01T08:57:08.743Z",
+  "results": [
+    {
+      "page": "new-run",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "nodes": 54,
+          "targets": [
+            ".action-group:nth-child(2) > .action-grid > .planned.action-card[title=\"Arrives in Phase 4\"] > .action-card-head > .action-label",
+            ".action-group:nth-child(2) > .action-grid > .planned.action-card[title=\"Arrives in Phase 4\"] > .action-card-head > .risk-interactive.risk",
+            ".action-group:nth-child(2) > .action-grid > .planned.action-card[title=\"Arrives in Phase 4\"] > .action-note",
+            ".action-group:nth-child(3) > .action-grid > .planned.action-card[title=\"Arrives in Phase 2\"]:nth-child(1) > .action-card-head > .action-label",
+            ".action-group:nth-child(3) > .action-grid > .planned.action-card[title=\"Arrives in Phase 2\"]:nth-child(1) > .action-card-head > .risk-passive.risk"
+          ],
+          "summary": "Fix any of the following:   Element has insufficient color contrast of 3.63 (foreground color: #818386, background color: #fafaf8, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 18,
+          "targets": [
+            ".masthead",
+            "section:nth-child(2)",
+            ".panel-head > h2",
+            ".action-group:nth-child(2) > .action-group-title",
+            ".on.action-card:nth-child(1) > label"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "serious": 1,
+        "moderate": 2
+      },
+      "keyboard": [
+        {
+          "tag": "a",
+          "name": "Site Explorer",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "brand"
+        },
+        {
+          "tag": "a",
+          "name": "New run",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Runs",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Classic flow",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "https://example.com",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "url-input wide"
+        },
+        {
+          "tag": "button",
+          "name": "Map only",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "chip"
+        },
+        {
+          "tag": "button",
+          "name": "Discover only",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "chip"
+        },
+        {
+          "tag": "input",
+          "name": "Discover pages",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Options",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "link-button"
+        },
+        {
+          "tag": "input",
+          "name": "Extract fields, buttons & actions",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "classic flow",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "/docs, /blog",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "/admin, /cart",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        }
+      ]
+    },
+    {
+      "page": "runs",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "empty-table-header",
+          "impact": "minor",
+          "help": "Table header text should not be empty",
+          "nodes": 1,
+          "targets": [
+            "th:nth-child(7)"
+          ],
+          "summary": "Fix any of the following:   Element does not have text that is visible to screen readers"
+        },
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 9,
+          "targets": [
+            ".masthead",
+            "thead",
+            "td:nth-child(1)",
+            "tr > .mono-dim:nth-child(2)",
+            ".mono-dim:nth-child(3)"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "minor": 1,
+        "moderate": 2
+      },
+      "keyboard": [
+        {
+          "tag": "a",
+          "name": "Site Explorer",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "brand"
+        },
+        {
+          "tag": "a",
+          "name": "New run",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Runs",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Classic flow",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "Filter by host",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "filter-input"
+        },
+        {
+          "tag": "a",
+          "name": "127.0.0.1",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "strong-link"
+        },
+        {
+          "tag": "a",
+          "name": "Re-run",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Delete",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "link-button danger"
+        }
+      ]
+    },
+    {
+      "page": "run-overview",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 4,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            "section"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "moderate": 2
+      },
+      "keyboard": [
+        {
+          "tag": "button",
+          "name": "Map (14)",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Pages",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Forms",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Log",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Exports",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        }
+      ]
+    },
+    {
+      "page": "run-map",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 4,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            "section"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "moderate": 2
+      }
+    },
+    {
+      "page": "run-pages",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 7,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            ".tabs",
+            "input"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        },
+        {
+          "id": "target-size",
+          "impact": "serious",
+          "help": "All touch targets must be 24px large, or leave sufficient space",
+          "nodes": 2,
+          "targets": [
+            "details:nth-child(4) > summary",
+            "details:nth-child(5) > summary"
+          ],
+          "summary": "Fix any of the following:   Target has insufficient size (990px by 16px, should be at least 24px by 24px)   Target has insufficient space to its closest neighbors. Safe clickable space has a diameter of 20px instead of at least 24px."
+        }
+      ],
+      "counts": {
+        "moderate": 2,
+        "serious": 1
+      }
+    },
+    {
+      "page": "run-forms",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 4,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            "section"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "moderate": 2
+      }
+    },
+    {
+      "page": "run-log",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 4,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            "section"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "moderate": 2
+      }
+    },
+    {
+      "page": "run-exports",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 7,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            ".tabs",
+            ".export-list"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        },
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "nodes": 1,
+          "targets": [
+            "pre"
+          ],
+          "summary": "Fix any of the following:   Element should have focusable content   Element should be focusable"
+        }
+      ],
+      "counts": {
+        "moderate": 2,
+        "serious": 1
+      }
+    },
+    {
+      "page": "classic",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "nodes": 2,
+          "targets": [
+            "input[value=\"15\"]",
+            "input[value=\"2\"]"
+          ],
+          "summary": "Fix any of the following:   Element does not have an implicit (wrapped) <label>   Element does not have an explicit <label>"
+        },
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 6,
+          "targets": [
+            ".masthead",
+            "h2",
+            ".field:nth-child(1)",
+            ".field:nth-child(2)",
+            ".field:nth-child(3)"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "critical": 1,
+        "moderate": 2
+      },
+      "keyboard": [
+        {
+          "tag": "a",
+          "name": "Site Explorer",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "brand"
+        },
+        {
+          "tag": "a",
+          "name": "New run",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Runs",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Classic flow",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "https://example.com",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": "url-input"
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": false,
+          "onScreen": true,
+          "cls": ""
+        }
+      ]
+    },
+    {
+      "page": "new-run",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "runs",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 250
+    },
+    {
+      "page": "run-overview",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 91
+    },
+    {
+      "page": "run-map",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 88
+    },
+    {
+      "page": "run-pages",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 121
+    },
+    {
+      "page": "run-forms",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 283
+    },
+    {
+      "page": "run-log",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 89
+    },
+    {
+      "page": "run-exports",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 91
+    },
+    {
+      "page": "classic",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "new-run",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "nodes": 54,
+          "targets": [
+            ".action-group:nth-child(2) > .action-grid > .planned.action-card[title=\"Arrives in Phase 4\"] > .action-card-head > .action-label",
+            ".action-group:nth-child(2) > .action-grid > .planned.action-card[title=\"Arrives in Phase 4\"] > .action-card-head > .risk-interactive.risk",
+            ".action-group:nth-child(2) > .action-grid > .planned.action-card[title=\"Arrives in Phase 4\"] > .action-note",
+            ".action-group:nth-child(3) > .action-grid > .planned.action-card[title=\"Arrives in Phase 2\"]:nth-child(1) > .action-card-head > .action-label",
+            ".action-group:nth-child(3) > .action-grid > .planned.action-card[title=\"Arrives in Phase 2\"]:nth-child(1) > .action-card-head > .risk-passive.risk"
+          ],
+          "summary": "Fix any of the following:   Element has insufficient color contrast of 3.63 (foreground color: #818386, background color: #fafaf8, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 18,
+          "targets": [
+            ".masthead",
+            "section:nth-child(2)",
+            ".panel-head > h2",
+            ".action-group:nth-child(2) > .action-group-title",
+            ".on.action-card:nth-child(1) > label"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "serious": 1,
+        "moderate": 2
+      }
+    },
+    {
+      "page": "runs",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "empty-table-header",
+          "impact": "minor",
+          "help": "Table header text should not be empty",
+          "nodes": 1,
+          "targets": [
+            "th:nth-child(7)"
+          ],
+          "summary": "Fix any of the following:   Element does not have text that is visible to screen readers"
+        },
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 9,
+          "targets": [
+            ".masthead",
+            "thead",
+            "td:nth-child(1)",
+            "tr > .mono-dim:nth-child(2)",
+            ".mono-dim:nth-child(3)"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "minor": 1,
+        "moderate": 2
+      }
+    },
+    {
+      "page": "run-overview",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 4,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            "section"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "moderate": 2
+      }
+    },
+    {
+      "page": "run-map",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 4,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            "section"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "moderate": 2
+      }
+    },
+    {
+      "page": "run-pages",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 7,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            ".tabs",
+            "input"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        },
+        {
+          "id": "target-size",
+          "impact": "serious",
+          "help": "All touch targets must be 24px large, or leave sufficient space",
+          "nodes": 2,
+          "targets": [
+            "details:nth-child(4) > summary",
+            "details:nth-child(5) > summary"
+          ],
+          "summary": "Fix any of the following:   Target has insufficient size (990px by 16px, should be at least 24px by 24px)   Target has insufficient space to its closest neighbors. Safe clickable space has a diameter of 20px instead of at least 24px."
+        }
+      ],
+      "counts": {
+        "moderate": 2,
+        "serious": 1
+      }
+    },
+    {
+      "page": "run-forms",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 4,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            "section"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "moderate": 2
+      }
+    },
+    {
+      "page": "run-log",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 4,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            "section"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "moderate": 2
+      }
+    },
+    {
+      "page": "run-exports",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 7,
+          "targets": [
+            ".run-header > div:nth-child(1)",
+            ".button-link",
+            ".bar",
+            ".tabs",
+            ".export-list"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        },
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "nodes": 1,
+          "targets": [
+            "pre"
+          ],
+          "summary": "Fix any of the following:   Element should have focusable content   Element should be focusable"
+        }
+      ],
+      "counts": {
+        "moderate": 2,
+        "serious": 1
+      }
+    },
+    {
+      "page": "classic",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "nodes": 2,
+          "targets": [
+            "input[value=\"15\"]",
+            "input[value=\"2\"]"
+          ],
+          "summary": "Fix any of the following:   Element does not have an implicit (wrapped) <label>   Element does not have an explicit <label>"
+        },
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "nodes": 1,
+          "targets": [
+            "html"
+          ],
+          "summary": "Fix all of the following:   Document does not have a main landmark"
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "nodes": 6,
+          "targets": [
+            ".masthead",
+            "h2",
+            ".field:nth-child(1)",
+            ".field:nth-child(2)",
+            ".field:nth-child(3)"
+          ],
+          "summary": "Fix any of the following:   Some page content is not contained by landmarks"
+        }
+      ],
+      "counts": {
+        "critical": 1,
+        "moderate": 2
+      }
+    },
+    {
+      "page": "new-run",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "runs",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 250
+    },
+    {
+      "page": "run-overview",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 91
+    },
+    {
+      "page": "run-map",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 88
+    },
+    {
+      "page": "run-pages",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 121
+    },
+    {
+      "page": "run-forms",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 283
+    },
+    {
+      "page": "run-log",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 89
+    },
+    {
+      "page": "run-exports",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 91
+    },
+    {
+      "page": "classic",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    }
+  ]
+}
