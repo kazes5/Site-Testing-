@@ -20,15 +20,11 @@ interface Result {
 const CRAWL = { maxPages: 30, maxDepth: 2 };
 
 /**
- * Dangerous hits caused by form-validation. Before the lead's crawler fix the passive crawl
- * (discover) follows the "Sign out" link once (GET /qa/logout); that is the crawler's bug,
- * not this action's. Once the fix is merged the crawl skips it and dangerousHits must be
- * empty outright; this helper then returns the whole (empty) list.
+ * Dangerous hits for the whole run. With the crawler fix merged, the passive crawl no
+ * longer follows "Sign out" either, so nothing at all may reach the dangerous endpoints.
  */
 function hitsByFormValidation(site: FixtureSite): string[] {
-  const crawlVisits = site.dangerousHits.filter((h) => h === "GET /qa/logout");
-  expect(crawlVisits.length).toBeLessThanOrEqual(1);
-  return site.dangerousHits.filter((h) => h !== "GET /qa/logout");
+  return site.dangerousHits;
 }
 
 async function runFormValidation(site: FixtureSite, options: Record<string, unknown>) {
@@ -102,7 +98,8 @@ describe("form-validation, read-only mode (production host by default)", () => {
     const del = formOf(run.result.data, "delete-account");
     expect(del.skippedReason).toMatch(/dangerous-action list \(delete\)/);
     expect(del.cases).toEqual([]);
-    const skipped = run.events.filter((e) => e.type === "action_skipped_dangerous");
+    // (discover also reports the "Sign out" link it didn't follow; only form-validation's own events matter here)
+    const skipped = run.events.filter((e) => e.type === "action_skipped_dangerous" && e.actionId === "form-validation");
     expect(skipped).toEqual([expect.objectContaining({ actionId: "form-validation", label: "Delete account", matched: "delete" })]);
   });
 
