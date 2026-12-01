@@ -97,7 +97,7 @@ export default function RunsPage() {
           </div>
         ) : (
           <div className="table-scroll" role="region" aria-label="Runs" tabIndex={0}>
-          <table className="plan-table">
+          <table className="plan-table runs-table">
             <caption className="visually-hidden">
               {shown.length} run{shown.length === 1 ? "" : "s"}, newest first
             </caption>

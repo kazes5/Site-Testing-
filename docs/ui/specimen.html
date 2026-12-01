@@ -649,9 +649,13 @@ details.result-row[open] summary { border-bottom: var(--border-width) solid var(
 .strong-link { font-weight: var(--weight-bold); color: var(--ink); }
 
 /* Wrap any wide table: <div class="table-scroll" role="region" aria-label="…" tabindex="0">. */
-.table-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+/* position: relative keeps absolutely-positioned children (e.g. .visually-hidden header text) inside the scroller. */
+.table-scroll { position: relative; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 .table-scroll > table { min-width: 100%; }
 .table-scroll:focus-visible { outline-offset: 0; }
+/* /runs history table: scroll sideways at phone width instead of squeezing columns. */
+table.runs-table { min-width: 760px; }
+table.runs-table td:nth-child(4) { min-width: 12em; }
 
 /* ==========================================================================
    v2 — new run
@@ -985,7 +989,7 @@ td.case, td.hdr { display: table-cell; min-height: 0; border-radius: 0; border: 
   :not(.table-scroll) > table.findings-table,
   :not(.table-scroll) > table.case-matrix,
   :not(.table-scroll) > table.header-matrix,
-  :not(.table-scroll) > table.settings-table { display: block; overflow-x: auto; max-width: 100%; }
+  :not(.table-scroll) > table.settings-table { display: block; position: relative; overflow-x: auto; max-width: 100%; }
   .row-actions { white-space: normal; flex-wrap: wrap; }
 }
 

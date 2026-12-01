@@ -35,7 +35,8 @@ const SHOT_IDS = new Set(["new-run", "runs", "run-overview", "run-map", "run-pag
 const MOBILE_SHOT_IDS = new Set(["new-run", "runs", "run-overview"]);
 
 async function open(page, p) {
-  await page.goto(BASE + p.path, { waitUntil: "networkidle" });
+  await page.goto(BASE + p.path, { waitUntil: "load" });
+  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
   if (p.tab) {
     await page.getByRole("tab", { name: new RegExp(`^${p.tab}`) }).click();
     await page.waitForTimeout(p.tab === "Map" ? 1500 : 400);

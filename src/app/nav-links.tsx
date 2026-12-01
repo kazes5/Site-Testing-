@@ -7,7 +7,8 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/", label: "New run", match: (p: string) => p === "/" },
   { href: "/runs", label: "Runs", match: (p: string) => p === "/runs" || p.startsWith("/runs/") },
-  { href: "/settings", label: "Settings", match: (p: string) => p.startsWith("/settings") },
+  // No prefetch: until /settings exists, Next keeps the 404 prefetch request open (never network-idle).
+  { href: "/settings", label: "Settings", match: (p: string) => p.startsWith("/settings"), prefetch: false },
   { href: "/classic", label: "Classic flow", match: (p: string) => p.startsWith("/classic") },
 ];
 
@@ -19,7 +20,7 @@ export default function NavLinks() {
         const current = l.match(pathname);
         return (
           <li key={l.href}>
-            <Link href={l.href} aria-current={current ? (pathname === l.href ? "page" : "location") : undefined}>
+            <Link href={l.href} prefetch={"prefetch" in l ? l.prefetch : undefined} aria-current={current ? (pathname === l.href ? "page" : "location") : undefined}>
               {l.label}
             </Link>
           </li>

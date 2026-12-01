@@ -1,0 +1,649 @@
+{
+  "base": "http://localhost:3201",
+  "run": "run-1796115398411-80135d",
+  "tag": "after",
+  "at": "2026-12-01T13:56:54.439Z",
+  "results": [
+    {
+      "page": "new-run",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {},
+      "keyboard": [
+        {
+          "tag": "a",
+          "name": "Skip to content",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "skip-link"
+        },
+        {
+          "tag": "a",
+          "name": "Site Explorer",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "brand"
+        },
+        {
+          "tag": "a",
+          "name": "New run",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Runs",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Settings",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Classic flow",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "https://example.com",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "url-input wide"
+        },
+        {
+          "tag": "button",
+          "name": "Map only",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "chip"
+        },
+        {
+          "tag": "button",
+          "name": "Discover only",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "chip"
+        },
+        {
+          "tag": "input",
+          "name": "Discover pages",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Options",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "link-button"
+        },
+        {
+          "tag": "input",
+          "name": "Extract fields, buttons & actions",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "classic flow",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "/docs, /blog",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "/admin, /cart",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        }
+      ]
+    },
+    {
+      "page": "runs",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {},
+      "keyboard": [
+        {
+          "tag": "a",
+          "name": "Skip to content",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "skip-link"
+        },
+        {
+          "tag": "a",
+          "name": "Site Explorer",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "brand"
+        },
+        {
+          "tag": "a",
+          "name": "New run",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Runs",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Settings",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Classic flow",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "Filter runs by host",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "filter-input"
+        },
+        {
+          "tag": "div",
+          "name": "Runs",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "table-scroll"
+        },
+        {
+          "tag": "a",
+          "name": "127.0.0.1",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "strong-link"
+        },
+        {
+          "tag": "a",
+          "name": "Re-run 127.0.0.1 (started 12/1/2026, 8:5",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Delete run for 127.0.0.1 (started 12/1/2",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "link-button danger"
+        }
+      ]
+    },
+    {
+      "page": "run-overview",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {},
+      "keyboard": [
+        {
+          "tag": "button",
+          "name": "Map (14)",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Pages",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Forms",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Log",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "name": "Exports",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        }
+      ]
+    },
+    {
+      "page": "run-map",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-complementary-is-top-level",
+          "impact": "moderate",
+          "help": "Aside should not be contained in another landmark",
+          "nodes": 1,
+          "targets": [
+            ".node-details"
+          ],
+          "summary": "Fix any of the following:   The null landmark is contained in another landmark."
+        }
+      ],
+      "counts": {
+        "moderate": 1
+      }
+    },
+    {
+      "page": "run-pages",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {}
+    },
+    {
+      "page": "run-forms",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {}
+    },
+    {
+      "page": "run-log",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {}
+    },
+    {
+      "page": "run-exports",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "nodes": 1,
+          "targets": [
+            "pre"
+          ],
+          "summary": "Fix any of the following:   Element should have focusable content   Element should be focusable"
+        }
+      ],
+      "counts": {
+        "serious": 1
+      }
+    },
+    {
+      "page": "classic",
+      "theme": "light",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {},
+      "keyboard": [
+        {
+          "tag": "a",
+          "name": "Skip to content",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "skip-link"
+        },
+        {
+          "tag": "a",
+          "name": "Site Explorer",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "brand"
+        },
+        {
+          "tag": "a",
+          "name": "New run",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Runs",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Settings",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "a",
+          "name": "Classic flow",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "https://example.com",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": "url-input"
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        },
+        {
+          "tag": "input",
+          "name": "",
+          "visibleRing": true,
+          "onScreen": true,
+          "cls": ""
+        }
+      ]
+    },
+    {
+      "page": "new-run",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "runs",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-overview",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-map",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-pages",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-forms",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-log",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-exports",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "classic",
+      "theme": "light",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "new-run",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {}
+    },
+    {
+      "page": "runs",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {}
+    },
+    {
+      "page": "run-overview",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {}
+    },
+    {
+      "page": "run-map",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "landmark-complementary-is-top-level",
+          "impact": "moderate",
+          "help": "Aside should not be contained in another landmark",
+          "nodes": 1,
+          "targets": [
+            ".node-details"
+          ],
+          "summary": "Fix any of the following:   The null landmark is contained in another landmark."
+        }
+      ],
+      "counts": {
+        "moderate": 1
+      }
+    },
+    {
+      "page": "run-pages",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {}
+    },
+    {
+      "page": "run-forms",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {}
+    },
+    {
+      "page": "run-log",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {}
+    },
+    {
+      "page": "run-exports",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "nodes": 1,
+          "targets": [
+            "pre"
+          ],
+          "summary": "Fix any of the following:   Element should have focusable content   Element should be focusable"
+        }
+      ],
+      "counts": {
+        "serious": 1
+      }
+    },
+    {
+      "page": "classic",
+      "theme": "dark",
+      "width": 1400,
+      "overflowX": 0,
+      "violations": [],
+      "counts": {}
+    },
+    {
+      "page": "new-run",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "runs",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-overview",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-map",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-pages",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-forms",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-log",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "run-exports",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    },
+    {
+      "page": "classic",
+      "theme": "dark",
+      "width": 390,
+      "overflowX": 0
+    }
+  ]
+}
