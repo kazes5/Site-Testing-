@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { buildSiteGraph, SiteGraph } from "@/lib/map/graph";
 import type { ExtractData } from "@/lib/extract/types";
+import type { ActionResultResponse } from "@/lib/actions/results";
+import type { DiscoverResult } from "@/lib/actions/builtin/discover";
 import type { Sitemap } from "@/lib/types";
 import type { ActionState } from "@/lib/runs/types";
 import { useRunEvents } from "@/components/run/useRunEvents";
@@ -12,12 +14,23 @@ import { ExportsTab, FormsTab, LogTab, MapTab, NewTab, OverviewTab, PagesTab, fi
 import { useActionResults } from "@/components/run/useActionResults";
 import { ActionTab, FindingsTab, ReviewTab, SuiteTab, TestsTab, derive } from "@/components/run/resultTabs";
 import { RunHealth } from "@/components/results";
+import { reportAvailability, reportPageUrl } from "@/components/report/status";
 
 // Fixed tabs plus "findings", "tests", "review", "suite" and "action:<id>" when present in the run.
 type Tab = string;
 const ACTIVE = ["queued", "running", "awaiting_input"];
 const DONE_ACTION = ["succeeded", "failed", "skipped", "cancelled"];
 const ICON: Record<string, string> = { pending: "○", running: "◐", awaiting_input: "⏸", succeeded: "✓", failed: "✗", skipped: "–", cancelled: "■" };
+
+/** GET a JSON body typed as T, or null on any failure. */
+async function getJson<T>(url: string): Promise<T | null> {
+  try {
+    const r = await fetch(url);
+    return r.ok ? ((await r.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
 
 function elapsed(start?: string, end?: string, now = Date.now()): string {
   if (!start) return "not started";
@@ -77,7 +90,7 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
   const [tab, setTab] = useState<Tab>("overview");
   const [now, setNow] = useState(Date.now());
   const [serverGraph, setServerGraph] = useState<SiteGraph | null>(null);
-  const [discover, setDiscover] = useState<any>(null);
+  const [discover, setDiscover] = useState<ActionResultResponse<DiscoverResult> | null>(null);
   const [extract, setExtract] = useState<ExtractData | null>(null);
   const [sitemap, setSitemap] = useState<Sitemap | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,14 +110,14 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
   // Load the finished artifacts as each action completes.
   useEffect(() => {
     if (discoverStatus !== "succeeded") return;
-    fetch(`/api/runs/${runId}/actions/discover`).then((r) => (r.ok ? r.json() : null)).then(setDiscover);
-    fetch(fileUrl(runId, "sitemap.json")).then((r) => (r.ok ? r.json() : null)).then(setSitemap);
-    fetch(`/api/runs/${runId}/graph`).then((r) => (r.ok ? r.json() : null)).then(setServerGraph);
+    getJson<ActionResultResponse<DiscoverResult>>(`/api/runs/${runId}/actions/discover`).then(setDiscover);
+    getJson<Sitemap>(fileUrl(runId, "sitemap.json")).then(setSitemap);
+    getJson<SiteGraph>(`/api/runs/${runId}/graph`).then(setServerGraph);
   }, [runId, discoverStatus]);
   useEffect(() => {
     if (extractStatus !== "succeeded") return;
-    fetch(`/api/runs/${runId}/actions/extract`).then((r) => (r.ok ? r.json() : null)).then((d) => setExtract(d?.data ?? null));
-    fetch(`/api/runs/${runId}/graph`).then((r) => (r.ok ? r.json() : null)).then(setServerGraph);
+    getJson<ActionResultResponse<ExtractData>>(`/api/runs/${runId}/actions/extract`).then((d) => setExtract(d?.data ?? null));
+    getJson<SiteGraph>(`/api/runs/${runId}/graph`).then(setServerGraph);
   }, [runId, extractStatus]);
 
   // Live graph from streamed pages until the server's final graph.json (with forms) is ready.
@@ -134,6 +147,14 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
     if (prev.get("__run") !== run.status) messages.push(`Run ${run.status.replace(/_/g, " ")}.`);
     if (messages.length) setAnnouncement(messages.slice(-2).join(" "));
   }, [run]);
+
+  // Announce a report_ready that arrives while the dashboard is open (not one replayed on load).
+  const mountedAt = useRef(Date.now());
+  const report = live.report;
+  useEffect(() => {
+    if (!report || new Date(report.ts).getTime() < mountedAt.current - 2000) return;
+    setAnnouncement(report.error ? `The report could not be built: ${report.error}` : "The report is ready.");
+  }, [report]);
 
   if (live.error) {
     return (
@@ -182,6 +203,7 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
     else setControlError(`Could not delete the run: ${res ? await errorOf(res) : "request failed"}`);
   }
 
+  const reportState = reportAvailability(run, live.report, live.reportWaitOver, now);
   const failedTests = d?.testTotals.reduce((a, t) => a + t.failed, 0) ?? 0;
   const tabs: { id: Tab; label: string }[] = [
     { id: "overview", label: "Overview" },
@@ -244,6 +266,14 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
               Resume
             </button>
           )}
+          {reportState === "building" && (
+            <span className="mono-dim">Building report…</span>
+          )}
+          {(reportState === "ready" || reportState === "failed" || reportState === "unknown") && (
+            <Link className="button-link rx-report-button" href={reportPageUrl(runId)}>
+              Report
+            </Link>
+          )}
           <Link className="button-link" href={`/?from=${runId}`}>
             Re-run
           </Link>
@@ -266,6 +296,11 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
         {announcement}
       </p>
       {run.error && <div className="error-box">{run.error}</div>}
+      {reportState === "failed" && (
+        <div className="warning-box">
+          <strong>The report could not be built.</strong> {live.report?.error} <Link href={reportPageUrl(runId)}>Open the report page to try again</Link>.
+        </div>
+      )}
       {d?.reviewWaiting && current !== "review" && (
         <div className="warning-box rx-review-banner" role="status">
           <span>

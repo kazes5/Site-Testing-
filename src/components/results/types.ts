@@ -1,15 +1,14 @@
-// Shared shapes for the result views. `ActionResult` mirrors the body of
-// GET /api/runs/<id>/actions/<actionId> (what RunManager writes to actions/<id>/result.json).
-import type { ActionSummary, Finding, Severity } from "@/lib/actions/types";
+// Shared shapes for the result views.
+import type { Finding, Severity } from "@/lib/actions/types";
 import { SEVERITIES } from "@/lib/actions/types";
+import type { ActionResultResponse } from "@/lib/actions/results";
 import type { TestRecord } from "@/lib/steps/types";
 
-export interface ActionResult<T = unknown> {
-  actionId: string;
-  summary: ActionSummary;
-  findings: Finding[];
-  data: T;
-}
+/**
+ * The body of GET /api/runs/<id>/actions/<actionId>. Kept as an alias of the shared contract
+ * type (`ActionResultResponse<T>` in src/lib/actions/results.ts) so existing imports keep working.
+ */
+export type ActionResult<T = unknown> = ActionResultResponse<T>;
 
 /** critical → info, the display order everywhere. */
 export const SEVERITY_ORDER: Severity[] = SEVERITIES;

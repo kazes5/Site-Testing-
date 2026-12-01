@@ -1,6 +1,6 @@
 import type { FormCase, FormValidationData, FormValidationForm } from "../../../src/lib/actions/results";
 import type { GeneratedTest, Step, StepResult, TestRecord } from "../../../src/lib/steps/types";
-import type { ActionResult } from "../../../src/components/results/types";
+import type { ActionResultResponse as ActionResult } from "../../../src/lib/actions/results";
 import { SAMPLE_PAGES, SamplePageId, fakeId, finding, result, testCounts } from "./common";
 
 type CaseSpec = Omit<FormCase, "id" | "passed"> & { locator?: string };
