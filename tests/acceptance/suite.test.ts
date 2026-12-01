@@ -218,3 +218,83 @@ describe("plain Playwright", () => {
     expect(env.site.dangerousHits).toEqual([]);
   });
 });
+
+// Gap test: the exported suite's request guard itself (not only the content of the generated
+// tests) must stop every mutation when the suite targets a production host. A probe spec is
+// added to a copy of the suite and drives the novalidate form directly: fetch with every
+// mutating method, an off-origin POST, a beacon, the suite's own submit step and a DOM submit.
+const PROBE_SPEC = `import { test, expect } from "../fixtures";
+
+test("guard probe: a read-only suite aborts every mutating request", async ({ page, se, seGuard }) => {
+  const base = process.env.SE_PROBE_BASE as string;
+  await se.goto(base + "qa/signup-novalidate");
+  expect(new URL(page.url()).pathname).toBe("/qa/signup-novalidate");
+  const results = await page.evaluate(async () => {
+    const out: string[] = [];
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      try {
+        const r = await fetch("/qa/signup-novalidate", { method, body: method === "DELETE" ? undefined : "x=1" });
+        out.push(method + ":sent:" + r.status);
+      } catch {
+        out.push(method + ":blocked");
+      }
+    }
+    try {
+      await fetch("http://127.0.0.1:1/offsite", { method: "POST", body: "x" });
+      out.push("offsite:sent");
+    } catch {
+      out.push("offsite:blocked");
+    }
+    navigator.sendBeacon("/qa/beacon", "x");
+    return out;
+  });
+  expect(results).toEqual(["POST:blocked", "PUT:blocked", "PATCH:blocked", "DELETE:blocked", "offsite:blocked"]);
+  await page.fill("#nv-email", "qa@example.com");
+  await page.fill("#nv-name", "QA probe");
+  await se.submit('role=button[name="Register"]').catch(() => undefined);
+  await page.goto(base + "qa/signup-novalidate");
+  await page.evaluate(() => (document.getElementById("signup-nv") as HTMLFormElement).submit());
+  await page.waitForTimeout(500);
+  expect(seGuard.blocked.filter((b) => b.method !== "GET").length).toBeGreaterThanOrEqual(6);
+});
+`;
+
+describe("exported suite on a production host", () => {
+  it("its request guard aborts every mutating request, whatever the test does", async () => {
+    const probeDir = path.join(run.runDir, "suite-probe");
+    fs.cpSync(suiteDir, probeDir, { recursive: true, filter: (src) => !/^(suite\.zip|test-results)([\\/]|$)/.test(path.relative(suiteDir, src)) });
+    fs.writeFileSync(path.join(probeDir, "tests", "zz-guard-probe.spec.ts"), PROBE_SPEC);
+    const out = path.join(env.dataDir, "probe-report.json");
+    const before = { m: env.site.mutations.length, r: env.site.requests.length };
+    try {
+      await exec(
+        process.execPath,
+        [path.join(REPO_ROOT, "node_modules", "@playwright", "test", "cli.js"), "test", "--config", path.join(probeDir, "playwright.config.ts"), "--reporter=json", "zz-guard-probe"],
+        {
+          cwd: probeDir,
+          env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: out, NODE_PATH: path.join(REPO_ROOT, "node_modules"), CI: "1", SE_PROBE_BASE: env.site.url },
+          timeout: 180_000,
+          maxBuffer: 64 * 1024 * 1024,
+        }
+      ).catch((e) => {
+        if (!fs.existsSync(out)) throw new Error(`playwright exited with ${e.code}: ${String(e.stderr || e.stdout).slice(0, 2000)}`);
+      });
+      const report = JSON.parse(fs.readFileSync(out, "utf-8"));
+      const specs: any[] = [];
+      const walk = (s: any) => {
+        specs.push(...(s.specs ?? []));
+        (s.suites ?? []).forEach(walk);
+      };
+      (report.suites ?? []).forEach(walk);
+      expect(specs.map((s) => s.title)).toEqual(["guard probe: a read-only suite aborts every mutating request"]);
+      const result = specs[0].tests[0].results.at(-1);
+      expect(result.status, JSON.stringify(result.errors ?? result.error ?? null).slice(0, 1500)).toBe("passed");
+      // the probe really talked to the fixture, yet nothing mutating arrived
+      expect(env.site.requests.slice(before.r)).toContain("GET /qa/signup-novalidate");
+      expect(env.site.mutations.length - before.m).toBe(0);
+      expect(env.site.dangerousHits).toEqual([]);
+    } finally {
+      fs.rmSync(probeDir, { recursive: true, force: true });
+    }
+  });
+});
