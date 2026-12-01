@@ -41,7 +41,7 @@ export interface QaEnv {
 export interface QaEnvOptions {
   hostLabels?: Record<string, HostLabel>;
   /**
-   * Put SE_DATA_DIR inside the repository (under the gitignored test-results/) instead of the
+   * Put SE_DATA_DIR inside the repository (under the gitignored test-results/.qa-acceptance/; the leading dot keeps tsc from scanning exported specs) instead of the
    * OS temp dir, as the real app's data/ folder is. The exported suite then resolves
    * @playwright/test from the repository's node_modules when plain Playwright runs it.
    */
@@ -60,7 +60,7 @@ export function writeSettings(dataDir: string, settings: Partial<AppSettings>): 
 
 export async function startQaEnv(opts: QaEnvOptions = {}): Promise<QaEnv> {
   const site = await startFixtureSite();
-  const parent = opts.dataDirInRepo ? path.join(REPO_ROOT, "test-results", "qa-acceptance") : os.tmpdir();
+  const parent = opts.dataDirInRepo ? path.join(REPO_ROOT, "test-results", ".qa-acceptance") : os.tmpdir();
   fs.mkdirSync(parent, { recursive: true });
   const dataDir = fs.mkdtempSync(path.join(parent, "se-qa-"));
   process.env.SE_DATA_DIR = dataDir;

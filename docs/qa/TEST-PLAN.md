@@ -212,7 +212,7 @@ SE_E2E_SKIP_BUILD=1 npm run test:e2e                       # reuse an existing .
 ```
 
 - Acceptance tests use a temp `SE_DATA_DIR` per file (suite tests use one under the gitignored
-  `test-results/qa-acceptance/` so the exported suite resolves `@playwright/test`).
+  `test-results/.qa-acceptance/` (gitignored; the dot keeps tsc out) so the exported suite resolves `@playwright/test`).
 - E2E: `globalSetup` starts the fixture site and a temp `SE_DATA_DIR`, written to
   `test-results/e2e-env.json`; the web server is `next build && next start -p 3203` with that data dir.
 - The pre-merge baseline is in `docs/qa/BASELINE.md`.
