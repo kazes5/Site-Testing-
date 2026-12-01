@@ -108,7 +108,7 @@ export default function Preview() {
         </Section>
 
         <Section id="findings-states" title="Findings: single action, loading, error and empty states">
-          <FindingsTable runId={SAMPLE_RUN_ID} findings={linksResult.findings} pageUrls={pageUrls} singleAction />
+          <FindingsTable runId={SAMPLE_RUN_ID} findings={linksResult.findings} pageUrls={pageUrls} singleAction tableLabel="Link check findings" />
           <FindingsTable runId={SAMPLE_RUN_ID} findings={null} />
           <FindingsTable runId={SAMPLE_RUN_ID} findings={[]} error="Could not load the smoke results: HTTP 500" />
           <FindingsTable runId={SAMPLE_RUN_ID} findings={[]} emptyText="Headers & cookies found no issues." />

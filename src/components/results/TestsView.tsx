@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { TestRecord } from "@/lib/steps/types";
-import { Segmented, StateEmpty, StateError, StateLoading, TestStatus, useFileUrl } from "./common";
+import { Segmented, StateEmpty, StateError, StateLoading, TestStatus, useFileUrl, NewTab } from "./common";
 import { formatDuration, pathOf, plural, type TestSource } from "./types";
 
 type StatusFilter = "all" | "failed" | "passed" | "skipped";
@@ -50,7 +50,7 @@ function TestRow({ runId, r, showAction, actionLabels }: { runId: string; r: Tes
                     {STEP_ICON[s.status]}
                   </span>
                   <span className="rx-step-body">
-                    <span className="rx-sr">{s.status}: </span>
+                    <span className="visually-hidden">{s.status}: </span>
                     {s.title}
                     {s.durationMs > 0 && <span className="mono-dim"> · {formatDuration(s.durationMs)}</span>}
                     {s.error && <div className="step-error">{s.error}</div>}
@@ -67,12 +67,14 @@ function TestRow({ runId, r, showAction, actionLabels }: { runId: string; r: Tes
               Page:{" "}
               <a href={r.pageUrl} target="_blank" rel="noreferrer" className="break">
                 {r.pageUrl}
+                <NewTab />
               </a>
             </p>
           )}
           {r.screenshot && (
             <a href={file(r.screenshot)} target="_blank" rel="noreferrer" className="rx-shot-link">
               <img className="failure-screenshot rx-shot" src={file(r.screenshot)} alt={`Failure screenshot for ${r.title}`} loading="lazy" />
+              <NewTab />
             </a>
           )}
         </div>

@@ -186,6 +186,7 @@ export function ActionTab({
         findings={findings.length === 0 && slot?.status === "loading" ? null : findings}
         pageUrls={pageUrls}
         singleAction
+        tableLabel={`${action.label} findings`}
         emptyText={action.status === "succeeded" ? `${action.label} found no issues.` : "Findings appear here as the action runs."}
       />
     </div>

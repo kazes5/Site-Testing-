@@ -2,7 +2,7 @@
 
 import type { RunSuiteData, SuiteData } from "@/lib/actions/results";
 import type { ActionStatus } from "@/lib/runs/types";
-import { Stat, StateEmpty, StateError, StateLoading, TableScroll, useFileUrl } from "./common";
+import { Stat, StateEmpty, StateError, StateLoading, TableScroll, useFileUrl, NewTab } from "./common";
 import { TestsView } from "./TestsView";
 import { formatDuration } from "./types";
 
@@ -45,7 +45,7 @@ export function SuiteView({
             </span>
           </div>
           <div className="rx-two-col">
-            <TableScroll>
+            <TableScroll label="Exported suite files">
               <table className="plan-table fields">
                 <caption className="rx-caption">Files</caption>
                 <thead>
@@ -62,6 +62,7 @@ export function SuiteView({
                       <td>
                         <a className="mono break" href={file(f.path)} target="_blank" rel="noreferrer">
                           {f.path.startsWith(`${suite.dir}/`) ? f.path.slice(suite.dir.length + 1) : f.path}
+                          <NewTab />
                         </a>
                       </td>
                       <td className="mono rx-num">{f.tests || ""}</td>
@@ -70,7 +71,7 @@ export function SuiteView({
                 </tbody>
               </table>
             </TableScroll>
-            <TableScroll>
+            <TableScroll label="Exported tests by source">
               <table className="plan-table fields">
                 <caption className="rx-caption">Tests by source</caption>
                 <thead>

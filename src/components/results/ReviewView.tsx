@@ -60,13 +60,13 @@ export function PlanTable({
 }) {
   const cols = editable ? 5 : 4;
   return (
-    <TableScroll>
+    <TableScroll label={editable ? "Test plan" : "Approved test cases"}>
       <table className="plan-table rx-plan-table">
         <thead>
           <tr>
             {editable && (
               <th scope="col" className="rx-check-col">
-                <span className="rx-sr">Include</span>
+                <span className="visually-hidden">Include</span>
               </th>
             )}
             <th scope="col">Component / test case</th>
@@ -112,7 +112,7 @@ export function PlanTable({
                   c.testCases
                     .filter((tc) => !onlyIncluded || tc.included)
                     .map((tc) => (
-                      <tr key={tc.id} className={tc.included ? "" : "dim"}>
+                      <tr key={tc.id} className={tc.included ? "" : "rx-excluded"}>
                         {editable && (
                           <td>
                             <input
@@ -233,23 +233,25 @@ export function ReviewView({
         {cases.length === 0 && !draft.pages.every((p) => p.error) ? <StateEmpty>The AI suggested no test cases.</StateEmpty> : null}
         <PlanTable plan={draft} editable onChange={setDraft} />
         <div className="review-bar" role="region" aria-label="Review actions">
-          <span className="rx-review-count" aria-live="polite">
-            {included} of {plural(cases.length, "test case")} included
+          <span className="summary rx-review-count" aria-live="polite">
+            <strong>{included}</strong> of {plural(cases.length, "test case")} included
           </span>
-          <button type="button" className="link-button" onClick={() => setDraft(setIncluded(draft, () => true, true))} disabled={busy}>
-            Include all
-          </button>
-          <button type="button" className="link-button" onClick={() => setDraft(setIncluded(draft, () => true, false))} disabled={busy}>
-            Exclude all
-          </button>
+          <div className="actions">
+            <button type="button" className="link-button" onClick={() => setDraft(setIncluded(draft, () => true, true))} disabled={busy}>
+              Include all
+            </button>
+            <button type="button" className="link-button" onClick={() => setDraft(setIncluded(draft, () => true, false))} disabled={busy}>
+              Exclude all
+            </button>
+            <button type="button" className="primary" onClick={approve} disabled={busy}>
+              {busy ? "Approving…" : "Approve & continue"}
+            </button>
+          </div>
           {error && (
-            <span className="bad rx-review-error" role="alert">
+            <p className="bad rx-review-error" role="alert">
               {error}
-            </span>
+            </p>
           )}
-          <button type="button" className="primary" onClick={approve} disabled={busy}>
-            {busy ? "Approving…" : "Approve & continue"}
-          </button>
         </div>
       </div>
     );

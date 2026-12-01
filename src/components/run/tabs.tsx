@@ -6,6 +6,9 @@ import type { SiteGraph, GraphNode } from "@/lib/map/graph";
 import type { ExtractData, FieldRecord } from "@/lib/extract/types";
 import type { Sitemap, SkippedUrl } from "@/lib/types";
 import type { LiveRun, LogLine } from "./useRunEvents";
+import { NewTab, StateEmpty, StateError, StateLoading } from "@/components/results/common";
+
+export { NewTab };
 
 const GraphView = dynamic(() => import("./GraphView"), { ssr: false, loading: () => <div className="graph-canvas" /> });
 
@@ -47,7 +50,7 @@ export function OverviewTab({ runId, live, graph, discover, children }: { runId:
       )}
       <h3 className="sub-head">Pages</h3>
       {live.pages.length === 0 ? (
-        <p className="empty-hint">Waiting for the first page…</p>
+        <StateLoading>Waiting for the first page…</StateLoading>
       ) : (
         <div className="sitemap-grid">
           {[...live.pages].reverse().slice(0, 24).map((p) => (
@@ -72,11 +75,12 @@ function NodeDetails({ runId, node, graph }: { runId: string; node: GraphNode; g
   const from = node.discoveredFrom ? graph.nodes.find((n) => n.id === node.discoveredFrom) : null;
   const fields = node.forms.reduce((a, f) => a + f.fields.length, 0) + node.looseFields.length;
   return (
-    <aside className="node-details">
+    <section className="node-details" aria-label="Page details" aria-live="polite">
       {node.screenshot && <img src={fileUrl(runId, node.screenshot)} alt={`Screenshot of ${node.title || node.path}`} />}
       <h3>{node.title || node.path}</h3>
       <a href={node.url} target="_blank" rel="noreferrer" className="mono-dim break">
         {node.url}
+        <NewTab />
       </a>
       <dl>
         <dt>Status</dt>
@@ -96,7 +100,7 @@ function NodeDetails({ runId, node, graph }: { runId: string; node: GraphNode; g
         <dt>Links out</dt>
         <dd>{graph.edges.filter((e) => e.from === node.id).length}</dd>
       </dl>
-    </aside>
+    </section>
   );
 }
 
@@ -105,20 +109,40 @@ export function MapTab({ runId, graph }: { runId: string; graph: SiteGraph }) {
   const [selected, setSelected] = useState<string | null>(null);
   const node = graph.nodes.find((n) => n.id === selected) ?? null;
   const navCount = graph.edges.filter((e) => e.global).length;
-  if (graph.nodes.length === 0) return <p className="empty-hint">The map appears here as pages are discovered.</p>;
+  if (graph.nodes.length === 0) return <StateEmpty>The map appears here as pages are discovered.</StateEmpty>;
   return (
     <div>
       <div className="map-toolbar">
         <span className="empty-hint">
           {graph.nodes.length} pages · solid = how the crawler first found a page · dashed = other links
         </span>
+        <label className="rx-select">
+          <span>Show details for page</span>
+          <select value={selected ?? ""} onChange={(e) => setSelected(e.target.value || null)}>
+            <option value="">(none)</option>
+            {[...graph.nodes]
+              .sort((a, b) => a.path.localeCompare(b.path))
+              .map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.path}
+                  {n.title ? ` — ${n.title}` : ""}
+                </option>
+              ))}
+          </select>
+        </label>
         <label className="inline-check">
           <input type="checkbox" checked={showNav} onChange={(e) => setShowNav(e.target.checked)} /> Show navigation links ({navCount})
         </label>
       </div>
       <div className="map-layout">
         <GraphView graph={graph} showNavigation={showNav} selected={selected} onSelect={setSelected} />
-        {node ? <NodeDetails runId={runId} node={node} graph={graph} /> : <aside className="node-details empty-hint">Click a page to see its details.</aside>}
+        {node ? (
+          <NodeDetails runId={runId} node={node} graph={graph} />
+        ) : (
+          <section className="node-details empty-hint" aria-label="Page details" aria-live="polite">
+            Click a page on the map, or choose one above, to see its details.
+          </section>
+        )}
       </div>
     </div>
   );
@@ -151,16 +175,17 @@ export function PagesTab({ graph, sitemap }: { graph: SiteGraph; sitemap: Sitema
   return (
     <div>
       <input className="filter-input" placeholder="Filter pages" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter pages" />
+      <div className="table-scroll" role="region" aria-label="Pages" tabIndex={0}>
       <table className="plan-table">
         <thead>
           <tr>
-            <th>Page</th>
-            <th>Status</th>
-            <th>Depth</th>
-            <th>Template</th>
-            <th>Found via</th>
-            <th>Forms</th>
-            <th>Fields</th>
+            <th scope="col">Page</th>
+            <th scope="col">Status</th>
+            <th scope="col">Depth</th>
+            <th scope="col">Template</th>
+            <th scope="col">Found via</th>
+            <th scope="col">Forms</th>
+            <th scope="col">Fields</th>
           </tr>
         </thead>
         <tbody>
@@ -170,6 +195,7 @@ export function PagesTab({ graph, sitemap }: { graph: SiteGraph; sitemap: Sitema
                 <div className="strong">{n.title || "(no title)"}</div>
                 <a className="mono-dim break" href={n.url} target="_blank" rel="noreferrer">
                   {n.path}
+                  <NewTab />
                 </a>
               </td>
               <td className={n.status >= 400 || n.status === 0 ? "bad mono" : "mono"}>{n.status || "failed"}</td>
@@ -182,6 +208,7 @@ export function PagesTab({ graph, sitemap }: { graph: SiteGraph; sitemap: Sitema
           ))}
         </tbody>
       </table>
+      </div>
       {sitemap && (sitemap.skippedCount ?? 0) > 0 && (
         <>
           <h3 className="sub-head">Found but not crawled ({sitemap.skippedCount})</h3>
@@ -221,17 +248,18 @@ function constraintText(f: FieldRecord): string {
   return parts.join(" · ");
 }
 
-function FieldsTable({ fields }: { fields: FieldRecord[] }) {
+function FieldsTable({ fields, label }: { fields: FieldRecord[]; label: string }) {
   return (
+    <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>
     <table className="plan-table fields">
       <thead>
         <tr>
-          <th>Label</th>
-          <th>Name</th>
-          <th>Type</th>
-          <th>Required</th>
-          <th>Constraints</th>
-          <th>Locator</th>
+          <th scope="col">Label</th>
+          <th scope="col">Name</th>
+          <th scope="col">Type</th>
+          <th scope="col">Required</th>
+          <th scope="col">Constraints</th>
+          <th scope="col">Locator</th>
         </tr>
       </thead>
       <tbody>
@@ -247,14 +275,20 @@ function FieldsTable({ fields }: { fields: FieldRecord[] }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
 export function FormsTab({ extract, status }: { extract: ExtractData | null; status: string | undefined }) {
-  if (!status) return <p className="empty-hint">Add “Extract fields, buttons & actions” to a run to inventory forms.</p>;
-  if (!extract) return <p className="empty-hint">{status === "failed" ? "Extraction failed — see the Log tab." : "The form inventory appears when the crawl finishes."}</p>;
+  if (!status) return <StateEmpty>Add “Extract fields, buttons & actions” to a run to inventory forms.</StateEmpty>;
+  if (!extract)
+    return status === "failed" ? (
+      <StateError>Extraction failed — see the Log tab.</StateError>
+    ) : (
+      <StateLoading>The form inventory appears when the crawl finishes.</StateLoading>
+    );
   const pages = Object.entries(extract.pages).filter(([, p]) => p.forms.length || p.looseFields.length);
-  if (pages.length === 0) return <p className="empty-hint">No forms or input fields were found on the mapped pages.</p>;
+  if (pages.length === 0) return <StateEmpty>No forms or input fields were found on the mapped pages.</StateEmpty>;
   return (
     <div>
       <p className="empty-hint">
@@ -274,13 +308,13 @@ export function FormsTab({ extract, status }: { extract: ExtractData | null; sta
                   {f.submit ? ` · submit: ${f.submit.label ?? f.submit.locator}` : " · no submit button"}
                 </span>
               </div>
-              {f.fields.length ? <FieldsTable fields={f.fields} /> : <p className="empty-hint">No visible fields.</p>}
+              {f.fields.length ? <FieldsTable fields={f.fields} label={`Fields of form ${f.name ?? f.id} on ${p.url}`} /> : <p className="empty-hint">No visible fields.</p>}
             </div>
           ))}
           {p.looseFields.length > 0 && (
             <div className="form-block">
               <div className="form-head">Inputs outside any form</div>
-              <FieldsTable fields={p.looseFields} />
+              <FieldsTable fields={p.looseFields} label={`Inputs outside any form on ${p.url}`} />
             </div>
           )}
         </div>
@@ -302,9 +336,9 @@ export function LogTab({ logs }: { logs: LogLine[] }) {
         </label>
       </div>
       {shown.length === 0 ? (
-        <p className="empty-hint">Nothing logged.</p>
+        <StateEmpty>Nothing logged.</StateEmpty>
       ) : (
-        <ol className="log-list">
+        <ol className="log-list" role="log" aria-label="Run log">
           {shown.map((l) => (
             <li key={l.seq} className={`log-${l.level}`}>
               <span className="mono-dim">{new Date(l.ts).toLocaleTimeString()}</span> <span className="badge">{l.actionId ?? "run"}</span> {l.message}
@@ -327,7 +361,7 @@ export function ExportsTab({ runId, ready }: { runId: string; ready: boolean }) 
       .then((r) => (r.ok ? r.text() : null))
       .then(setMermaid);
   }, [runId, ready]);
-  if (!ready) return <p className="empty-hint">Exports are available once the map is complete.</p>;
+  if (!ready) return <StateEmpty>Exports are available once the map is complete.</StateEmpty>;
   const base = `/api/runs/${runId}`;
   const files = [
     { href: `${base}/graph?format=json&download=1`, label: "Site graph (JSON)", note: "pages, links, forms, fields, buttons" },
@@ -359,8 +393,13 @@ export function ExportsTab({ runId, ready }: { runId: string; ready: boolean }) 
             >
               {copied ? "Copied" : "Copy"}
             </button>
+            <span role="status" className="visually-hidden">
+              {copied ? "Mermaid source copied to the clipboard" : ""}
+            </span>
           </div>
-          <pre className="code-block">{mermaid}</pre>
+          <pre className="code-block" tabIndex={0} role="region" aria-label="Mermaid source">
+            {mermaid}
+          </pre>
         </>
       )}
     </div>

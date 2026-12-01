@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { HeaderCheckPage, HeadersData } from "@/lib/actions/results";
-import { Stat, StateEmpty, TableScroll } from "./common";
+import { Stat, StateEmpty, TableScroll, NewTab } from "./common";
 import { pathOf } from "./types";
 
 const KNOWN = [
@@ -58,7 +58,6 @@ export function gradeHeader(name: string, value: string | null, page: Pick<Heade
   }
 }
 
-const SYMBOL: Record<HeaderVerdict["state"], string> = { ok: "✓", missing: "✗", weak: "!", na: "n/a" };
 const WORD: Record<HeaderVerdict["state"], string> = { ok: "present", missing: "missing", weak: "weak", na: "not applicable" };
 
 function Cell({ name, page }: { name: string; page: HeaderCheckPage }) {
@@ -66,9 +65,9 @@ function Cell({ name, page }: { name: string; page: HeaderCheckPage }) {
   const g = gradeHeader(name, value, page);
   const title = [value ? `${name}: ${value}` : `${name}: not set`, g.note].filter(Boolean).join(" — ");
   return (
-    <td className={`hdr ${g.state === "na" ? "na" : g.state}`} title={title}>
-      <span aria-hidden>{SYMBOL[g.state]}</span>
-      <span className="rx-sr">
+    <td className={`hdr ${g.state}`} title={title}>
+      {g.state === "na" && <span aria-hidden>n/a</span>}
+      <span className="visually-hidden">
         {WORD[g.state]}
         {g.note ? `, ${g.note}` : ""}
       </span>
@@ -80,8 +79,7 @@ function Flag({ ok, label, weak }: { ok: boolean; label: string; weak?: boolean 
   const state = ok ? (weak ? "weak" : "ok") : "missing";
   return (
     <td className={`hdr ${state}`} title={label}>
-      <span aria-hidden>{ok ? (weak ? "!" : "✓") : "✗"}</span>
-      <span className="rx-sr">{label}</span>
+      <span className="visually-hidden">{label}</span>
     </td>
   );
 }
@@ -122,7 +120,7 @@ export function HeadersView({ data }: { data: HeadersData }) {
         <Stat label="Cookies missing flags" value={badCookies} tone={badCookies ? "bad" : "good"} />
       </div>
       <p className="rx-legend mono-dim">
-        <span className="hdr ok">✓</span> present · <span className="hdr missing">✗</span> missing · <span className="hdr weak">!</span> present but weak ·{" "}
+        <span className="hdr ok">present</span> <span className="hdr missing">missing</span> <span className="hdr weak">present but weak</span>{" "}
         <span className="hdr na">n/a</span> not applicable. Hover a cell for the value.
       </p>
       <TableScroll label="Security headers per page">
@@ -144,6 +142,7 @@ export function HeadersView({ data }: { data: HeadersData }) {
                 <th scope="row" className="mono break">
                   <a href={p.url} target="_blank" rel="noreferrer">
                     {pathOf(p.url)}
+                    <NewTab />
                   </a>
                 </th>
                 <Flag ok={p.https} label={p.https ? "served over https" : "plain http"} />
@@ -180,12 +179,7 @@ export function HeadersView({ data }: { data: HeadersData }) {
                   <Flag ok={c.secure} label={c.secure ? "Secure" : "not Secure"} />
                   <Flag ok={c.httpOnly} label={c.httpOnly ? "HttpOnly" : "readable by scripts (no HttpOnly)"} />
                   <td className={`hdr ${!c.sameSite ? "missing" : c.sameSite.toLowerCase() === "none" ? "weak" : "ok"}`}>
-                    {c.sameSite ?? (
-                      <>
-                        <span aria-hidden>✗</span>
-                        <span className="rx-sr">not set</span>
-                      </>
-                    )}
+                    {c.sameSite ?? <span className="visually-hidden">not set</span>}
                   </td>
                   <td className="mono-dim rx-left">{c.pages.map(pathOf).join(", ")}</td>
                 </tr>
