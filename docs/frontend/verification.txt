@@ -1,0 +1,17 @@
+OK   finding group expands with Enter (aria-expanded=true)
+OK   review count after unticking one case: "5 of 7 test cases included"
+OK   Approve & continue → 'Approved — the run is continuing…'
+OK   dev/results @390: scrollWidth 390 vs innerWidth 390
+OK   Starter tests preset is pressed after click
+OK   interactive action (form validation) shows the form-submissions opt-in
+OK   opting in asks for the hostname
+OK   Test generation note: "Test generation: left out AI-suggested test cases (Set ANTHROPIC_API_KEY or OPENROUTER_API_KEY in .env.local); Review test cases (Needs “AI-suggested test cases”, which is unavailable)."
+OK   new run @390: scrollWidth 390 vs innerWidth 390
+OK   settings 400 shown: "hostLabels.staging..example.com: invalid hostdenylistExtra.0: String must contai…"
+OK   settings save (PUT) → 'Saved at …'
+OK   settings @390: scrollWidth 390 vs innerWidth 390
+OK   dashboard tabs: Overview | Findings (40) | Tests (15 failed) | Smoke | Headers & cookies | Link checks | Form validation | Review | Suite | Map (11) | Pages | Forms | Log | Exports
+OK   review POST body is { input: { plan } } (3 pages)
+OK   dashboard findings @390: scrollWidth 390 vs innerWidth 390
+
+No console errors, no page errors, no horizontal scroll at 390px.

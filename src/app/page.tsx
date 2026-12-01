@@ -2,14 +2,84 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CATEGORY_ORDER, CatalogAction, PLANNED, humanize, prerequisites } from "@/components/catalog";
+import { CATEGORY_ORDER, CatalogAction, PLANNED, blockedActions, humanize, prerequisites } from "@/components/catalog";
 
 type OptionValues = Record<string, Record<string, unknown>>;
 
-const PRESETS: { label: string; ids: string[]; note?: string }[] = [
-  { label: "Map only", ids: ["discover", "extract"] },
-  { label: "Discover only", ids: ["discover"] },
+interface Preset {
+  label: string;
+  description: string;
+  ids: (actions: CatalogAction[]) => string[];
+}
+
+const PRESETS: Preset[] = [
+  {
+    label: "Starter tests",
+    description: "Recommended first: map the site, then smoke, link, form-validation and header checks.",
+    ids: () => ["discover", "extract", "smoke", "links", "form-validation", "headers"],
+  },
+  {
+    label: "Test generation",
+    description: "AI-suggested test cases, your review, then an exported Playwright suite and a run of it.",
+    ids: () => ["discover", "ai-plan", "review", "export-suite", "run-suite"],
+  },
+  { label: "Map only", description: "Discover pages and extract fields, buttons and forms.", ids: () => ["discover", "extract"] },
+  {
+    label: "Everything passive",
+    description: "Every available action that only reads pages and doesn't pause for input.",
+    // AI cases are only useful with the review gate, which pauses the run, so both stay out.
+    ids: (actions) => actions.filter((a) => a.risk === "passive" && a.kind !== "gate" && a.id !== "ai-plan").map((a) => a.id),
+  },
 ];
+
+function OptionInput({ name, value, onChange }: { name: string; value: unknown; onChange: (v: unknown) => void }) {
+  if (typeof value === "boolean") {
+    return (
+      <label className="inline-check">
+        <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> {humanize(name)}
+      </label>
+    );
+  }
+  if (typeof value === "number") {
+    return (
+      <label className="field compact">
+        <span>{humanize(name)}</span>
+        <input type="number" value={Number.isFinite(value) ? value : 0} onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))} />
+      </label>
+    );
+  }
+  if (typeof value === "string" || (Array.isArray(value) && value.every((v) => typeof v === "string"))) {
+    const isList = Array.isArray(value);
+    return (
+      <label className="field compact">
+        <span>
+          {humanize(name)}
+          {isList ? " (comma-separated)" : ""}
+        </span>
+        <input
+          type="text"
+          value={isList ? (value as string[]).join(", ") : (value as string)}
+          onChange={(e) =>
+            onChange(
+              isList
+                ? e.target.value
+                    .split(",")
+                    .map((x) => x.trim())
+                    .filter(Boolean)
+                : e.target.value
+            )
+          }
+        />
+      </label>
+    );
+  }
+  // Objects and nulls keep their defaults; they're not editable here.
+  return (
+    <div className="field compact">
+      <span>{humanize(name)}</span> <code className="mono-dim">{JSON.stringify(value)}</code>
+    </div>
+  );
+}
 
 function hostOf(url: string): string {
   try {
@@ -40,6 +110,7 @@ function NewRun() {
   const [confirmHost, setConfirmHost] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [starting, setStarting] = useState(false);
+  const [presetNote, setPresetNote] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/actions")
@@ -73,20 +144,45 @@ function NewRun() {
       });
   }, [from]);
 
+  const blocked = useMemo(() => blockedActions(actions), [actions]);
   const locked = useMemo(() => prerequisites(selected, actions), [selected, actions]);
   const effective = useMemo(() => new Set([...selected, ...locked]), [selected, locked]);
-  const chosen = actions.filter((a) => effective.has(a.id));
+  const chosen = actions.filter((a) => effective.has(a.id) && !blocked.has(a.id));
+  const blockedSelected = actions.filter((a) => selected.has(a.id) && blocked.has(a.id));
   const needsSubmissionsChoice = chosen.some((a) => a.risk === "interactive");
   const intrusive = chosen.filter((a) => a.risk === "intrusive");
   const host = hostOf(url);
   const needsHostConfirm = allowSubmissions || allowIntrusive || intrusive.length > 0;
 
   const toggle = (id: string) => {
+    if (blocked.has(id) && !selected.has(id)) return;
     if (locked.has(id) && !selected.has(id)) return;
     const next = new Set(selected);
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setSelected(next);
+  };
+
+  const presetIds = (p: Preset) => p.ids(actions).filter((id) => actions.some((a) => a.id === id) && !blocked.has(id));
+  const applyPreset = (p: Preset) => {
+    const wanted = p.ids(actions);
+    const ids = presetIds(p);
+    setSelected(new Set(ids));
+    const missing = wanted.filter((id) => !ids.includes(id));
+    setPresetNote(
+      missing.length
+        ? `${p.label}: left out ${missing
+            .map((id) => {
+              const a = actions.find((x) => x.id === id);
+              return a ? `${a.label} (${blocked.get(id)})` : `${PLANNED.find((x) => x.id === id)?.label ?? id} (not built yet)`;
+            })
+            .join("; ")}.`
+        : null
+    );
+  };
+  const isPresetActive = (p: Preset) => {
+    const ids = presetIds(p);
+    return ids.length > 0 && ids.length === selected.size && ids.every((id) => selected.has(id));
   };
 
   const byCategory = CATEGORY_ORDER.map((cat) => ({
@@ -148,53 +244,85 @@ function NewRun() {
       <section className="panel">
         <div className="panel-head">
           <h2>2. Actions</h2>
-          <div className="preset-row">
+          <div className="preset-row" role="group" aria-label="Presets">
             {PRESETS.map((p) => (
-              <button key={p.label} className="chip" onClick={() => setSelected(new Set(p.ids.filter((id) => actions.some((a) => a.id === id))))}>
+              <button
+                key={p.label}
+                type="button"
+                className="chip"
+                aria-pressed={isPresetActive(p)}
+                title={p.description}
+                onClick={() => applyPreset(p)}
+                disabled={actions.length === 0}
+              >
                 {p.label}
               </button>
             ))}
           </div>
         </div>
+        <p className="empty-hint" aria-live="polite">
+          {presetNote ?? PRESETS.find(isPresetActive)?.description ?? "Pick a preset or choose actions below. Prerequisites are added automatically."}
+        </p>
         {byCategory.map(({ cat, live, planned }) => (
           <div className="action-group" key={cat}>
             <div className="action-group-title">{cat}</div>
             <div className="action-grid">
               {live.map((a) => {
+                const blockedReason = blocked.get(a.id);
                 const isLocked = locked.has(a.id) && !selected.has(a.id);
-                const checked = effective.has(a.id);
+                const checked = effective.has(a.id) && !blockedReason;
                 const requiredBy = chosen.filter((c) => c.dependsOn.includes(a.id)).map((c) => c.label);
+                const after = (a.runsAfter ?? []).map((id) => actions.find((x) => x.id === id)?.label ?? id);
                 const optKeys = Object.keys(a.defaultOptions ?? {});
+                const optionsId = `options-${a.id}`;
+                const noteId = `note-${a.id}`;
                 return (
-                  <div className={`action-card ${checked ? "on" : ""}`} key={a.id}>
+                  <div className={`action-card ${checked ? "on" : ""} ${blockedReason ? "planned unavailable" : ""}`} key={a.id}>
                     <label className="action-card-head">
-                      <input type="checkbox" checked={checked} disabled={isLocked} onChange={() => toggle(a.id)} aria-label={a.label} />
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={isLocked || (!!blockedReason && !selected.has(a.id))}
+                        onChange={() => toggle(a.id)}
+                        aria-label={a.label}
+                        aria-describedby={blockedReason || isLocked ? noteId : undefined}
+                      />
                       <span className="action-label">{a.label}</span>
                       <span className={`risk risk-${a.risk}`}>{a.risk}</span>
                     </label>
                     <p className="action-desc">{a.description}</p>
-                    {isLocked && <p className="action-note">Required by {requiredBy.join(", ")}</p>}
-                    {optKeys.length > 0 && (
+                    {blockedReason && (
+                      <p className="action-note" id={noteId}>
+                        Unavailable: {blockedReason}
+                      </p>
+                    )}
+                    {!blockedReason && isLocked && (
+                      <p className="action-note" id={noteId}>
+                        Required by {requiredBy.join(", ")}
+                      </p>
+                    )}
+                    {after.length > 0 && <p className="action-note">Runs after {after.join(", ")} when selected</p>}
+                    {optKeys.length > 0 && !blockedReason && (
                       <>
-                        <button className="link-button" onClick={() => setOpenOptions(openOptions === a.id ? null : a.id)}>
+                        <button
+                          type="button"
+                          className="link-button"
+                          aria-expanded={openOptions === a.id}
+                          aria-controls={optionsId}
+                          onClick={() => setOpenOptions(openOptions === a.id ? null : a.id)}
+                        >
                           {openOptions === a.id ? "Hide options" : "Options"}
                         </button>
                         {openOptions === a.id && (
-                          <div className="action-options">
-                            {optKeys.map((k) => {
-                              const v = options[a.id]?.[k];
-                              const set = (val: unknown) => setOptions((o) => ({ ...o, [a.id]: { ...o[a.id], [k]: val } }));
-                              return typeof v === "boolean" ? (
-                                <label key={k} className="inline-check">
-                                  <input type="checkbox" checked={v} onChange={(e) => set(e.target.checked)} /> {humanize(k)}
-                                </label>
-                              ) : (
-                                <label key={k} className="field compact">
-                                  <span>{humanize(k)}</span>
-                                  <input type="number" value={Number(v ?? 0)} onChange={(e) => set(Number(e.target.value))} />
-                                </label>
-                              );
-                            })}
+                          <div className="action-options" id={optionsId}>
+                            {optKeys.map((k) => (
+                              <OptionInput
+                                key={k}
+                                name={k}
+                                value={options[a.id]?.[k] ?? a.defaultOptions[k]}
+                                onChange={(val) => setOptions((o) => ({ ...o, [a.id]: { ...o[a.id], [k]: val } }))}
+                              />
+                            ))}
                           </div>
                         )}
                       </>
@@ -215,8 +343,13 @@ function NewRun() {
             </div>
           </div>
         ))}
+        {blockedSelected.length > 0 && (
+          <p className="action-note" role="status">
+            Not included because they are unavailable: {blockedSelected.map((a) => a.label).join(", ")}.
+          </p>
+        )}
         <p className="empty-hint">
-          AI test plans and Playwright test generation are still in the <a href="/classic">classic flow</a> until Phase 2.
+          The v1 explore → plan → generate flow is still available as the <a href="/classic">classic flow</a>.
         </p>
       </section>
 
@@ -262,10 +395,16 @@ function NewRun() {
         <p className="empty-hint">Crawling sites you don&apos;t own or have permission to test may violate their terms.</p>
 
         {needsSubmissionsChoice && (
-          <label className="inline-check">
-            <input type="checkbox" checked={allowSubmissions} onChange={(e) => setAllowSubmissions(e.target.checked)} />
-            Allow form submissions on this site (production sites are read-only otherwise)
-          </label>
+          <>
+            <label className="inline-check">
+              <input type="checkbox" checked={allowSubmissions} onChange={(e) => setAllowSubmissions(e.target.checked)} />
+              Allow form submissions on this site (production sites are read-only otherwise)
+            </label>
+            <p className="empty-hint">
+              Interactive actions selected: {chosen.filter((a) => a.risk === "interactive").map((a) => a.label).join(", ")}. On hosts labelled
+              production (the default, see <a href="/settings">Settings</a>) they fill forms but never submit them unless you allow it here.
+            </p>
+          </>
         )}
         {intrusive.length > 0 && (
           <div className="warning-box">

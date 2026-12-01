@@ -9,8 +9,12 @@ import type { Sitemap } from "@/lib/types";
 import type { ActionState } from "@/lib/runs/types";
 import { useRunEvents } from "@/components/run/useRunEvents";
 import { ExportsTab, FormsTab, LogTab, MapTab, OverviewTab, PagesTab, fileUrl } from "@/components/run/tabs";
+import { useActionResults } from "@/components/run/useActionResults";
+import { ActionTab, FindingsTab, ReviewTab, SuiteTab, TestsTab, derive } from "@/components/run/resultTabs";
+import { RunHealth } from "@/components/results";
 
-type Tab = "overview" | "map" | "pages" | "forms" | "log" | "exports";
+// Fixed tabs plus "findings", "tests", "review", "suite" and "action:<id>" when present in the run.
+type Tab = string;
 const ACTIVE = ["queued", "running", "awaiting_input"];
 const DONE_ACTION = ["succeeded", "failed", "skipped", "cancelled"];
 const ICON: Record<string, string> = { pending: "○", running: "◐", awaiting_input: "⏸", succeeded: "✓", failed: "✗", skipped: "–", cancelled: "■" };
@@ -77,6 +81,7 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
   const [extract, setExtract] = useState<ExtractData | null>(null);
   const [sitemap, setSitemap] = useState<Sitemap | null>(null);
   const [busy, setBusy] = useState(false);
+  const slots = useActionResults(runId, run?.actions);
 
   const isActive = !!run && ACTIVE.includes(run.status);
   useEffect(() => {
@@ -105,6 +110,8 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
   // Live graph from streamed pages until the server's final graph.json (with forms) is ready.
   const liveGraph = useMemo(() => buildSiteGraph({ runId, seedUrl: run?.url ?? "", pages: live.pages }), [runId, run?.url, live.pages]);
   const graph = serverGraph && serverGraph.nodes.length >= live.pages.length ? serverGraph : liveGraph;
+  const pageUrls = useMemo(() => Object.fromEntries(graph.nodes.map((n) => [n.id, n.url])), [graph]);
+  const d = useMemo(() => (run ? derive(run, slots, live.findings) : null), [run, slots, live.findings]);
 
   if (live.error) {
     return (
@@ -133,14 +140,22 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
     else alert((await res.json()).error);
   }
 
+  const failedTests = d?.testTotals.reduce((a, t) => a + t.failed, 0) ?? 0;
   const tabs: { id: Tab; label: string }[] = [
     { id: "overview", label: "Overview" },
+    ...(d?.hasFindingsTab ? [{ id: "findings", label: `Findings (${d.findings.length})` }] : []),
+    ...(d?.hasTestsTab ? [{ id: "tests", label: `Tests${failedTests ? ` (${failedTests} failed)` : ""}` }] : []),
+    ...(d?.viewTabs ?? []).map((a) => ({ id: `action:${a.id}`, label: a.label })),
+    ...(d?.hasReview ? [{ id: "review", label: `Review${d.reviewWaiting ? " •" : ""}` }] : []),
+    ...(d?.hasSuite ? [{ id: "suite", label: "Suite" }] : []),
     { id: "map", label: `Map (${graph.nodes.length})` },
     { id: "pages", label: "Pages" },
     { id: "forms", label: "Forms" },
     { id: "log", label: `Log${live.logs.some((l) => l.level !== "info") ? " •" : ""}` },
     { id: "exports", label: "Exports" },
   ];
+  const current = tabs.some((t) => t.id === tab) ? tab : "overview";
+  const viewAction = current.startsWith("action:") ? run.actions.find((a) => a.id === current.slice(7)) : undefined;
 
   return (
     <div className="app-shell wide">
@@ -186,6 +201,16 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
         <div className="bar-fill" style={{ width: `${Math.round(overall * 100)}%` }} />
       </div>
       {run.error && <div className="error-box">{run.error}</div>}
+      {d?.reviewWaiting && current !== "review" && (
+        <div className="warning-box rx-review-banner" role="status">
+          <span>
+            <strong>The run is paused for your review.</strong> Check the AI-suggested test cases, then approve them to continue.
+          </span>
+          <button className="primary" onClick={() => setTab("review")}>
+            Review test cases
+          </button>
+        </div>
+      )}
 
       <div className="run-layout">
         <aside className="timeline panel">
@@ -198,19 +223,30 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
           <div className="attest mono-dim">Permission confirmed {new Date(run.safety.attestedAt).toLocaleString()}</div>
         </aside>
         <section className="panel run-main">
-          <div className="tabs" role="tablist">
+          <div className="tabs rx-tabs" role="tablist" aria-label="Run views">
             {tabs.map((t) => (
-              <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
+              <button key={t.id} role="tab" aria-selected={current === t.id} className={current === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
                 {t.label}
               </button>
             ))}
           </div>
-          {tab === "overview" && <OverviewTab runId={runId} live={live} graph={graph} discover={discover} />}
-          {tab === "map" && <MapTab runId={runId} graph={graph} />}
-          {tab === "pages" && <PagesTab graph={graph} sitemap={sitemap} />}
-          {tab === "forms" && <FormsTab extract={extract} status={extractStatus} />}
-          {tab === "log" && <LogTab logs={live.logs} />}
-          {tab === "exports" && <ExportsTab runId={runId} ready={discoverStatus === "succeeded"} />}
+          {current === "overview" && (
+            <OverviewTab runId={runId} live={live} graph={graph} discover={discover}>
+              {d && (d.hasFindingsTab || d.hasTestsTab) && (
+                <RunHealth findings={d.findings} tests={d.testTotals} failing={d.failing} onOpen={(t) => setTab(t)} />
+              )}
+            </OverviewTab>
+          )}
+          {current === "findings" && d && <FindingsTab runId={runId} d={d} pageUrls={pageUrls} />}
+          {current === "tests" && d && <TestsTab runId={runId} d={d} run={run} />}
+          {viewAction && d && <ActionTab key={viewAction.id} runId={runId} run={run} action={viewAction} slots={slots} d={d} pageUrls={pageUrls} />}
+          {current === "review" && <ReviewTab runId={runId} run={run} slots={slots} onSubmitted={() => live.refetch()} />}
+          {current === "suite" && d && <SuiteTab runId={runId} run={run} slots={slots} d={d} />}
+          {current === "map" && <MapTab runId={runId} graph={graph} />}
+          {current === "pages" && <PagesTab graph={graph} sitemap={sitemap} />}
+          {current === "forms" && <FormsTab extract={extract} status={extractStatus} />}
+          {current === "log" && <LogTab logs={live.logs} />}
+          {current === "exports" && <ExportsTab runId={runId} ready={discoverStatus === "succeeded"} />}
         </section>
       </div>
     </div>
