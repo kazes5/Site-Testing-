@@ -464,7 +464,7 @@ button.danger { background: var(--danger); border-color: var(--danger); color: v
   min-height: var(--target-min);
   color: var(--link); font-size: var(--text-sm); text-decoration: underline;
 }
-.link-button.danger { color: var(--danger); }
+.link-button.danger { color: var(--danger); background: none; border: none; }
 
 .chip {
   background: var(--surface); color: var(--ink);
@@ -734,7 +734,7 @@ details.result-row[open] summary { border-bottom: var(--border-width) solid var(
 
 /* ---------- Severity badge: .sev.sev-<level> ----------
    Five levels, told apart by fill weight (solid → tinted → outline → dashed),
-   a distinct shape glyph and the text label — never by colour alone. */
+   a distinct shape glyph (■ ▲ ◆ ● ○) and the text label — never by colour alone. */
 .sev {
   display: inline-flex; align-items: center; gap: 5px;
   font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--weight-semibold);
@@ -746,7 +746,7 @@ details.result-row[open] summary { border-bottom: var(--border-width) solid var(
   content: ""; flex: none; width: 8px; height: 8px; background: currentColor;
 }
 .sev.sev-critical { color: var(--sev-critical-fg); background: var(--sev-critical-bg); border-color: var(--sev-critical-border); }
-.sev.sev-critical::before { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); } /* octagon */
+.sev.sev-critical::before { width: 8px; height: 8px; } /* square */
 .sev.sev-serious { color: var(--sev-serious-fg); background: var(--sev-serious-bg); border-color: var(--sev-serious-border); }
 .sev.sev-serious::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 9px; } /* triangle */
 .sev.sev-moderate { color: var(--sev-moderate-fg); background: var(--sev-moderate-bg); border-color: var(--sev-moderate-border); }
@@ -763,15 +763,15 @@ details.result-row[open] summary { border-bottom: var(--border-width) solid var(
 .sev-bar {
   display: flex; height: 12px; width: 100%; min-width: 80px;
   border-radius: var(--radius); overflow: hidden;
-  background: var(--track); gap: var(--space-0_5);
+  gap: var(--space-0_5);
 }
+.sev-bar:empty, .sev-bar.empty { background: var(--track); }
 .sev-bar > span { display: block; flex: 0 1 0; min-width: 3px; height: 100%; }
 .sev-bar > .sev-critical { background: var(--sev-critical-fill); }
 .sev-bar > .sev-serious { background: var(--sev-serious-fill) repeating-linear-gradient(135deg, transparent 0 3px, var(--hatch) 3px 5px); }
 .sev-bar > .sev-moderate { background: var(--sev-moderate-fill); }
 .sev-bar > .sev-minor { background: var(--sev-minor-fill) repeating-linear-gradient(90deg, transparent 0 3px, var(--hatch) 3px 4px); }
 .sev-bar > .sev-info { background: var(--sev-info-fill); }
-.sev-bar.empty::after { content: ""; flex: 1; }
 .sev-legend { display: flex; flex-wrap: wrap; gap: var(--space-1_5) var(--space-3); list-style: none; margin: var(--space-1_5) 0 0; padding: 0; font-size: var(--text-sm); color: var(--ink-dim); }
 .sev-legend li { display: inline-flex; align-items: center; gap: var(--space-1_5); }
 .sev-legend strong { color: var(--ink); font-family: var(--font-mono); }
@@ -818,9 +818,10 @@ details.result-row[open] summary { border-bottom: var(--border-width) solid var(
 .findings-table td.num, .findings-table th.num { text-align: right; font-family: var(--font-mono); }
 tr.finding-row { cursor: pointer; }
 tr.finding-row:hover > td { background: var(--surface-sunken); }
-tr.finding-row[aria-expanded="true"] > td, tr.finding-row.open > td { background: var(--surface-sunken); border-bottom-color: transparent; }
+/* Expanded state: the row's disclosure button carries aria-expanded (aria-expanded is not valid on a plain <tr>). */
+tr.finding-row:has(button[aria-expanded="true"]) > td, tr.finding-row.open > td { background: var(--surface-sunken); border-bottom-color: transparent; }
 tr.finding-row > td:first-child { box-shadow: inset 3px 0 0 transparent; }
-tr.finding-row[aria-expanded="true"] > td:first-child, tr.finding-row.open > td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
+tr.finding-row:has(button[aria-expanded="true"]) > td:first-child, tr.finding-row.open > td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
 /* The disclosure control inside a row: <button aria-expanded> with the finding title. */
 tr.finding-row button {
   background: none; border: none; padding: 0; text-align: left; color: var(--ink);
@@ -832,7 +833,7 @@ tr.finding-row button[aria-expanded="true"]::before { transform: rotate(90deg); 
 .finding-detail { font-size: var(--text-base); line-height: var(--leading-normal); }
 tr.finding-detail > td { background: var(--surface-sunken); padding: var(--space-1) var(--space-3_5) var(--space-3_5) var(--space-6); box-shadow: inset 3px 0 0 var(--ink); }
 div.finding-detail { padding: var(--space-3) var(--space-3_5); background: var(--surface-sunken); border-left: 3px solid var(--ink); }
-.finding-detail h4 { font-size: var(--text-sm); font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--ink-dim); margin: var(--space-3) 0 var(--space-1); }
+.finding-detail h3, .finding-detail h4, .finding-detail h5, .finding-detail .detail-label { font-size: var(--text-sm); font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--ink-dim); margin: var(--space-3) 0 var(--space-1); }
 .finding-detail p { margin: 0 0 var(--space-2); max-width: 80ch; }
 .finding-detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: var(--space-2) 0; font-size: var(--text-sm); }
 .finding-detail dt { color: var(--ink-dim); }

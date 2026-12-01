@@ -25,11 +25,19 @@ function duration(a?: string, b?: string): string {
 export default function RunsPage() {
   const [runs, setRuns] = useState<RunItem[] | null>(null);
   const [filter, setFilter] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = () =>
     fetch("/api/runs")
-      .then((r) => r.json())
-      .then((d) => setRuns(d.runs));
+      .then((r) => {
+        if (!r.ok) throw new Error(`The server returned ${r.status}.`);
+        return r.json();
+      })
+      .then((d) => {
+        setRuns(d.runs);
+        setLoadError(null);
+      })
+      .catch((err) => setLoadError(err?.message ?? String(err)));
 
   useEffect(() => {
     load();
@@ -50,26 +58,60 @@ export default function RunsPage() {
     <div className="app-shell">
       <div className="masthead">
         <h1>Runs</h1>
-        <input className="filter-input" placeholder="Filter by host" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by host" />
+        <input type="search" className="filter-input" placeholder="Filter by host" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter runs by host" />
       </div>
-      <section className="panel">
+      <section className="panel" aria-label="Run history">
+        {loadError && (
+          <div className="state-error" role="alert">
+            <h3>Couldn&apos;t load runs</h3>
+            <p>
+              {loadError}{" "}
+              <button className="link-button" onClick={load}>
+                Retry
+              </button>
+            </p>
+          </div>
+        )}
         {runs === null ? (
-          <p className="empty-hint">Loading…</p>
+          !loadError && (
+            <div className="state-loading" role="status">
+              Loading runs…
+            </div>
+          )
+        ) : runs.length === 0 ? (
+          <div className="state-empty">
+            <h3>No runs yet</h3>
+            <p>
+              <Link href="/">Start a run</Link> to map a site and test it.
+            </p>
+          </div>
         ) : shown.length === 0 ? (
-          <p className="empty-hint">
-            No runs yet. <Link href="/">Start one</Link>.
-          </p>
+          <div className="state-empty" role="status">
+            <h3>No runs match “{filter}”</h3>
+            <p>
+              <button className="link-button" onClick={() => setFilter("")}>
+                Clear the filter
+              </button>{" "}
+              to see all {runs.length} runs.
+            </p>
+          </div>
         ) : (
+          <div className="table-scroll" role="region" aria-label="Runs" tabIndex={0}>
           <table className="plan-table">
+            <caption className="visually-hidden">
+              {shown.length} run{shown.length === 1 ? "" : "s"}, newest first
+            </caption>
             <thead>
               <tr>
-                <th>Site</th>
-                <th>Started</th>
-                <th>Duration</th>
-                <th>Actions</th>
-                <th>Pages</th>
-                <th>Status</th>
-                <th></th>
+                <th scope="col">Site</th>
+                <th scope="col">Started</th>
+                <th scope="col">Duration</th>
+                <th scope="col">Actions</th>
+                <th scope="col">Pages</th>
+                <th scope="col">Status</th>
+                <th scope="col">
+                  <span className="visually-hidden">Run actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -86,18 +128,26 @@ export default function RunsPage() {
                   <td>{r.actions.map((a) => a.label).join(", ")}</td>
                   <td>{r.pages ?? "—"}</td>
                   <td>
-                    <span className={`pill pill-${r.status}`}>{r.status.replace(/_/g, " ")}</span>
+                    <span className={`pill pill-${r.status}`}>
+                      {["running", "queued", "awaiting_input"].includes(r.status) && <span className="dot" aria-hidden />}
+                      {r.status.replace(/_/g, " ")}
+                    </span>
                   </td>
-                  <td className="row-actions">
-                    <Link href={`/?from=${r.runId}`}>Re-run</Link>
-                    <button className="link-button danger" onClick={() => remove(r.runId)}>
-                      Delete
-                    </button>
+                  <td>
+                    <div className="row-actions">
+                      <Link href={`/?from=${r.runId}`} aria-label={`Re-run ${r.host} (started ${new Date(r.createdAt).toLocaleString()})`}>
+                        Re-run
+                      </Link>
+                      <button className="link-button danger" onClick={() => remove(r.runId)} aria-label={`Delete run for ${r.host} (started ${new Date(r.createdAt).toLocaleString()})`}>
+                        Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </div>

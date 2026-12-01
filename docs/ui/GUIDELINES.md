@@ -107,7 +107,7 @@ cell with no words; when space is tight, put the word in `.visually-hidden`.
 ### Severity badge — `.sev.sev-<level>`
 
 The level is shown by fill weight (critical and serious are solid, moderate and minor tinted,
-info dashed outline), a shape glyph drawn by CSS (octagon, triangle, diamond, dot, ring) and
+info dashed outline), a shape glyph drawn by CSS (square, triangle, diamond, dot, ring) and
 the word. Write the word inside the badge.
 
 ```html
@@ -123,7 +123,7 @@ the word. Write the word inside the badge.
 Segments get `style="flex-grow: <count>"`; omit zero-count segments. The bar is a picture of
 numbers that must also exist as text: give it `role="img"` and an `aria-label` with the counts,
 and render a `.sev-legend` next to it. Segments are separated by a 2px gap, and serious/minor
-carry a hatch so neighbours stay distinct without colour vision. An empty bar (no findings) is
+carry a hatch so neighbours stay distinct without colour vision; the gaps show the panel surface. An empty bar (no findings) is
 just the track: `<div class="sev-bar" role="img" aria-label="No findings"></div>`.
 
 ```html
@@ -160,9 +160,11 @@ CSS adds the glyph (✓ ✗ –); you write the word.
 - The table sits in a `.table-scroll` region so it scrolls inside its container at phone width.
 - Each row's title is a **`<button aria-expanded aria-controls>`** — the row itself is not
   focusable; clicking anywhere on the row may toggle too, but the button is the keyboard path.
-  Mirror the state on the row (`aria-expanded` on the `tr` is styling-only; the button carries it).
+  Only the button carries `aria-expanded` (it is not valid on a plain `<tr>`); the row picks up
+  the expanded styling from `tr.finding-row:has(button[aria-expanded="true"])`, or add `.open` to the row.
 - The detail is the next row: `<tr class="finding-detail" id="…"><td colspan="N">…</td></tr>`
-  (or a `div.finding-detail` outside tables). Headings inside are `h4`.
+  (or a `div.finding-detail` outside tables). Headings inside are one level below the section
+  heading (`h4` under an `h3` "Findings"); `.detail-label` styles a non-heading label the same way.
 - `.recommendation` gets a green rule. Evidence is `pre.finding-evidence` (redacted text,
   scrolls at 320px) or `figure.finding-evidence` with an `img` that has a real `alt`.
 
@@ -178,7 +180,7 @@ CSS adds the glyph (✓ ✗ –); you write the word.
     <table class="findings-table">
       <thead><tr><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Page</th><th scope="col" class="num">Count</th></tr></thead>
       <tbody>
-        <tr class="finding-row" aria-expanded="true">
+        <tr class="finding-row">
           <td><span class="sev sev-serious">serious</span></td>
           <td><button aria-expanded="true" aria-controls="fd-1">Link returns 404</button></td>
           <td class="mono">/qa/broken-links</td>
