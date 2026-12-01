@@ -7,22 +7,47 @@ export interface ElementRecord {
   inputType?: string;
 }
 
+export type FoundVia = "seed" | "sitemap" | "link" | "flow";
+
 export interface PageRecord {
-  id: string;
+  id: string; // unique within a run
   url: string;
   title: string;
   status: number;
-  screenshotPath: string;
+  screenshotPath: string; // absolute (v1 test generator promotes it as a visual baseline)
+  screenshotFile?: string; // relative to the run folder, for /api/runs/<runId>/files/
   depth: number;
+  urlTemplate?: string; // "/product/:id"
+  foundVia?: FoundVia[];
+  discoveredFrom?: string | null; // id of the page whose link first led here
   elements: ElementRecord[];
   links: string[];
+}
+
+export type SkipReason = "robots" | "filtered" | "template-limit" | "max-depth" | "max-pages" | "error" | "off-origin";
+
+export interface SkippedUrl {
+  url: string;
+  reason: SkipReason;
+  detail?: string;
+}
+
+export interface DiscoveryInfo {
+  robots: { found: boolean; status: number; sitemaps: string[]; disallowRules: number; respected: boolean } | null;
+  sitemaps: { url: string; status: number; kind: string; count: number; error?: string }[];
+  sitemapUrls: number; // same-origin URLs listed in sitemaps
+  sitemapTruncated: boolean;
 }
 
 export interface Sitemap {
   runId: string;
   seedUrl: string;
+  origin?: string; // final origin after redirects
   crawledAt: string;
   pages: PageRecord[];
+  discovery?: DiscoveryInfo;
+  skipped?: SkippedUrl[]; // capped list of URLs found but not crawled, with why
+  skippedCount?: number;
 }
 
 export interface TestCase {

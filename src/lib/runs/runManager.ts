@@ -42,6 +42,7 @@ const RunRequestSchema = z.object({
       includePatterns: z.array(z.string()),
       excludePatterns: z.array(z.string()),
       delayMs: z.number().int().min(0).max(10_000),
+      respectRobots: z.boolean(),
     })
     .partial()
     .optional(),
@@ -54,7 +55,13 @@ const RunRequestSchema = z.object({
 export class RunRequestError extends Error {
   constructor(public readonly errors: string[]) {
     super(errors.join("; "));
+    this.name = "RunRequestError";
   }
+}
+
+/** Next.js bundles each route separately, so `instanceof` can fail across bundles — check the shape. */
+export function isRunRequestError(err: unknown): err is RunRequestError {
+  return !!err && typeof err === "object" && (err as Error).name === "RunRequestError" && Array.isArray((err as RunRequestError).errors);
 }
 
 class CancelledError extends Error {
@@ -94,6 +101,12 @@ export interface RunManagerOptions {
   registry: ActionRegistry;
   /** Override for tests; production uses Playwright's Chromium. */
   launchBrowser?: (headless: boolean) => ReturnType<typeof chromium.launch>;
+  /**
+   * Mark runs left running by a previous process as interrupted (default true). The CLI
+   * turns this off: it shares data/ with a possibly running web server, whose active run
+   * must not be marked interrupted just because another process started.
+   */
+  recoverInterrupted?: boolean;
 }
 
 /**
@@ -113,7 +126,7 @@ export class RunManager {
   constructor(opts: RunManagerOptions) {
     this.registry = opts.registry;
     this.launch = opts.launchBrowser ?? ((headless) => chromium.launch({ headless }));
-    this.recoverInterrupted();
+    if (opts.recoverInterrupted !== false) this.recoverInterrupted();
   }
 
   // ---------- public API ----------
@@ -180,6 +193,22 @@ export class RunManager {
     this.eventLog(state.runId).append({ type: "run_status", status: "queued" });
     this.enqueue(state.runId);
     return state;
+  }
+
+  get actionRegistry(): ActionRegistry {
+    return this.registry;
+  }
+
+  /** Deletes a finished run's folder. Queued, running and waiting runs must be cancelled first. */
+  deleteRun(runId: string): boolean {
+    const state = readRunState(runId);
+    if (!state) return false;
+    if (!TERMINAL.includes(state.status) || this.active?.state.runId === runId || this.queue.includes(runId)) {
+      throw new RunRequestError([`Run ${runId} is ${state.status}; cancel it before deleting`]);
+    }
+    this.logs.delete(runId);
+    fs.rmSync(runDir(runId), { recursive: true, force: true });
+    return true;
   }
 
   getRun(runId: string): RunState | null {

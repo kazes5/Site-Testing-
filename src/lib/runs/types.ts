@@ -22,6 +22,7 @@ export interface RunSettings {
   includePatterns?: string[];
   excludePatterns?: string[];
   delayMs: number; // politeness delay between page loads
+  respectRobots: boolean; // skip URLs disallowed by robots.txt (the seed URL is always crawled)
 }
 
 export const DEFAULT_RUN_SETTINGS: RunSettings = {
@@ -29,6 +30,7 @@ export const DEFAULT_RUN_SETTINGS: RunSettings = {
   maxPages: 20,
   maxDepth: 2,
   delayMs: 0,
+  respectRobots: true,
 };
 
 export interface SafetyOptIns {

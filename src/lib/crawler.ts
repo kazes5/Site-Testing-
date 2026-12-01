@@ -1,8 +1,10 @@
 import { chromium, Page } from "playwright";
 import fs from "fs";
 import path from "path";
-import { ElementRecord, PageRecord, Sitemap, ExploreEvent } from "./types";
+import { DiscoveryInfo, ElementRecord, ExploreEvent, FoundVia, PageRecord, Sitemap, SkipReason, SkippedUrl } from "./types";
 import { dismissCookieBanner } from "./cookieBanner";
+import { urlTemplate } from "./discovery/urlTemplate";
+import { prepareContext } from "./browserContext";
 import type { PageCollector } from "./actions/types";
 
 export interface CrawlOptions {
@@ -16,7 +18,17 @@ export interface CrawlOptions {
   delayMs?: number; // politeness delay between page loads
   collectors?: PageCollector[]; // per-page checks that share this crawl's page visits
   signal?: AbortSignal; // stops the crawl between pages (run cancelled)
+  /** Extra start URLs, e.g. from sitemap.xml — queued at depth 1 alongside the seed's links. */
+  seeds?: { url: string; foundVia: FoundVia }[];
+  /** robots.txt check for discovered URLs (the seed itself is always crawled). */
+  isAllowed?: (url: string) => boolean;
+  /** At most this many pages per URL template ("/product/:id"). Default 5. */
+  maxPerTemplate?: number;
+  /** Written into sitemap.json as-is (robots/sitemap summary from the discover action). */
+  discovery?: DiscoveryInfo;
 }
+
+const MAX_SKIPPED_LISTED = 500;
 
 function slugify(url: string): string {
   const u = new URL(url);
@@ -116,30 +128,32 @@ async function extractElements(page: Page): Promise<ElementRecord[]> {
   }) as unknown as Promise<ElementRecord[]>;
 }
 
-async function extractLinks(page: Page, origin: string): Promise<string[]> {
+async function extractLinks(page: Page): Promise<string[]> {
   const hrefs: string[] = await page.evaluate(() =>
     Array.from(document.querySelectorAll("a[href]")).map((a) => (a as HTMLAnchorElement).href)
   );
   const out = new Set<string>();
   for (const href of hrefs) {
-    if (!href || href.startsWith("mailto:") || href.startsWith("tel:") || href.startsWith("javascript:")) continue;
-    if (isSameOrigin(href, origin)) {
-      try {
-        out.add(normalize(href));
-      } catch {
-        /* skip malformed */
-      }
+    if (!href || /^(mailto|tel|javascript|data):/i.test(href)) continue;
+    try {
+      out.add(normalize(href));
+    } catch {
+      /* skip malformed */
     }
   }
   return Array.from(out);
 }
 
-export async function crawlSite(
-  opts: CrawlOptions,
-  onEvent: (event: ExploreEvent) => void
-): Promise<Sitemap> {
+interface Known {
+  depth: number;
+  foundVia: Set<FoundVia>;
+  from: string | null;
+}
+
+export async function crawlSite(opts: CrawlOptions, onEvent: (event: ExploreEvent) => void): Promise<Sitemap> {
   const { seedUrl, maxPages, maxDepth, includePatterns, excludePatterns, runDir } = opts;
   const collectors = opts.collectors ?? [];
+  const maxPerTemplate = opts.maxPerTemplate ?? 5;
   // Reassigned once the seed page loads, in case it redirects across a "same site" boundary
   // origin comparison wouldn't otherwise treat as equal (e.g. bare domain -> www subdomain,
   // http -> https). Without this, every link on the redirected page reads as cross-origin,
@@ -150,25 +164,83 @@ export async function crawlSite(
 
   // Headless by default; "Watch" mode (headless: false) keeps v1's visible browser window.
   const browser = await chromium.launch({ headless: opts.headless ?? true });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const context = await prepareContext(await browser.newContext({ viewport: { width: 1280, height: 900 } }));
   const page = await context.newPage();
 
+  const known = new Map<string, Known>();
   const visited = new Set<string>();
-  const queue: { url: string; depth: number }[] = [{ url: normalize(seedUrl), depth: 0 }];
+  const queue: { url: string; depth: number }[] = [];
+  const templateCounts = new Map<string, number>();
+  const usedIds = new Set<string>();
+  const skipped: SkippedUrl[] = [];
+  let skippedCount = 0;
   const pages: PageRecord[] = [];
+
+  const skip = (url: string, reason: SkipReason, detail?: string) => {
+    skippedCount++;
+    if (skipped.length < MAX_SKIPPED_LISTED) skipped.push({ url, reason, ...(detail ? { detail } : {}) });
+  };
+
+  // Breadth-first: keep the queue ordered by depth (stable), so sitemap URLs (depth 1)
+  // interleave with the homepage's links instead of starving them.
+  const enqueue = (url: string, depth: number) => {
+    let i = queue.length;
+    while (i > 0 && queue[i - 1].depth > depth) i--;
+    queue.splice(i, 0, { url, depth });
+  };
+
+  // Returns true if the URL was queued. Every URL is recorded once in `known`, so the same
+  // link found again only adds a "found via" source.
+  const consider = (rawUrl: string, depth: number, via: FoundVia, from: string | null, isSeed = false): boolean => {
+    let url: string;
+    try {
+      url = normalize(rawUrl);
+    } catch {
+      return false;
+    }
+    const existing = known.get(url);
+    if (existing) {
+      existing.foundVia.add(via);
+      return false;
+    }
+    known.set(url, { depth, foundVia: new Set([via]), from });
+    if (!isSeed) {
+      if (!isSameOrigin(url, origin)) return false; // external links aren't pages of this site
+      if (depth > maxDepth) return skip(url, "max-depth"), false;
+      if (!matchesFilters(url, includePatterns, excludePatterns)) return skip(url, "filtered"), false;
+      if (opts.isAllowed && !opts.isAllowed(url)) return skip(url, "robots"), false;
+    }
+    const tpl = urlTemplate(url);
+    const n = templateCounts.get(tpl) ?? 0;
+    if (!isSeed && n >= maxPerTemplate) return skip(url, "template-limit", tpl), false;
+    templateCounts.set(tpl, n + 1);
+    enqueue(url, depth);
+    return true;
+  };
+
+  const uniqueId = (url: string) => {
+    const base = slugify(url);
+    let id = base;
+    for (let i = 2; usedIds.has(id); i++) id = `${base}-${i}`;
+    usedIds.add(id);
+    return id;
+  };
+
+  consider(seedUrl, 0, "seed", null, true);
+  let seedsQueued = false;
 
   try {
     while (queue.length > 0 && pages.length < maxPages) {
       if (opts.signal?.aborted) break;
       const { url, depth } = queue.shift()!;
-      if (visited.has(url) || depth > maxDepth) continue;
-      if (!matchesFilters(url, includePatterns, excludePatterns)) continue;
+      if (visited.has(url)) continue;
       visited.add(url);
       onEvent({ type: "page_found", url, depth });
 
       try {
         if (opts.delayMs && pages.length > 0) await page.waitForTimeout(opts.delayMs);
-        const pageCtx = { url, depth, pageId: slugify(url) };
+        const id = uniqueId(url);
+        const pageCtx = { url, depth, pageId: id };
         for (const c of collectors) await c.beforeNavigate?.(page, pageCtx);
         const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
         if (depth === 0) {
@@ -176,39 +248,47 @@ export async function crawlSite(
         }
         await page.waitForTimeout(500); // let animations/lazy content settle a beat
 
-        if (await dismissCookieBanner(page)) {
+        // Full wait for an async consent banner only on the first page; afterwards the
+        // consent state lives in the context, so a short check is enough.
+        if (await dismissCookieBanner(page, { waitMs: pages.length === 0 ? 3000 : 250 })) {
           onEvent({ type: "cookie_banner_dismissed", url });
           await page.waitForTimeout(300); // let the banner's exit animation finish
         }
 
-        const id = slugify(url);
         const screenshotPath = path.join(screenshotsDir, `${id}.png`);
         await page.screenshot({ path: screenshotPath, fullPage: true });
 
         const elements = await extractElements(page);
-        const links = await extractLinks(page, origin);
+        const links = (await extractLinks(page)).filter((l) => isSameOrigin(l, origin));
         const title = await page.title();
+        for (const c of collectors) await c.afterLoad(page, pageCtx);
 
+        const info = known.get(url)!;
         const record: PageRecord = {
           id,
           url,
           title,
           status: response?.status() ?? 0,
           screenshotPath,
+          screenshotFile: `screenshots/${id}.png`,
           depth,
+          urlTemplate: urlTemplate(url),
+          foundVia: Array.from(info.foundVia),
+          discoveredFrom: info.from,
           elements,
           links,
         };
-        for (const c of collectors) await c.afterLoad(page, pageCtx);
         pages.push(record);
         onEvent({ type: "page_captured", page: record });
 
-        if (depth < maxDepth) {
-          for (const link of links) {
-            if (!visited.has(link)) queue.push({ url: link, depth: depth + 1 });
-          }
+        for (const link of links) consider(link, depth + 1, "link", id);
+        // Sitemap URLs are queued once the seed has resolved its final origin.
+        if (!seedsQueued) {
+          seedsQueued = true;
+          for (const s of opts.seeds ?? []) consider(s.url, 1, s.foundVia, null);
         }
       } catch (err: any) {
+        skip(url, "error", err?.message ?? String(err));
         onEvent({ type: "error", url, message: err?.message ?? String(err) });
       }
     }
@@ -216,11 +296,20 @@ export async function crawlSite(
     await browser.close();
   }
 
+  for (const q of queue) if (!visited.has(q.url)) skip(q.url, "max-pages");
+
+  // "found via" can grow after a page was captured (e.g. a sitemap URL that is also linked).
+  for (const p of pages) p.foundVia = Array.from(known.get(p.url)?.foundVia ?? p.foundVia ?? []);
+
   const sitemap: Sitemap = {
     runId: path.basename(runDir),
     seedUrl,
+    origin,
     crawledAt: new Date().toISOString(),
     pages,
+    ...(opts.discovery ? { discovery: opts.discovery } : {}),
+    skipped,
+    skippedCount,
   };
   fs.writeFileSync(path.join(runDir, "sitemap.json"), JSON.stringify(sitemap, null, 2));
   onEvent({ type: "done", sitemap });

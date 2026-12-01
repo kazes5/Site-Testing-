@@ -1,9 +1,9 @@
 import { ActionRegistry } from "../actions/registry";
+import { registerBuiltinActions } from "../actions/builtin";
 import { RunManager } from "./runManager";
 
-// Built-in actions register here from Phase 1 on (crawl, ai-plan, review, …).
-function createRegistry(): ActionRegistry {
-  return new ActionRegistry();
+export function createRegistry(): ActionRegistry {
+  return registerBuiltinActions(new ActionRegistry());
 }
 
 // Module-level singleton kept on globalThis so Next.js dev hot reloads don't spawn a second

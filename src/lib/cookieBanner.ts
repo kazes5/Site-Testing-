@@ -60,11 +60,16 @@ async function tryClickByText(page: Page, pattern: RegExp, budgetMs: number): Pr
   return false;
 }
 
-async function attemptDismiss(page: Page): Promise<boolean> {
-  if (await tryClickKnownSelector(page, KNOWN_COOKIE_REJECT_SELECTORS, 3000)) return true;
-  if (await tryClickByText(page, COOKIE_REJECT_TEXT_PATTERN, 1000)) return true;
-  if (await tryClickKnownSelector(page, KNOWN_COOKIE_ACCEPT_SELECTORS, 500)) return true;
-  if (await tryClickByText(page, COOKIE_ACCEPT_TEXT_PATTERN, 500)) return true;
+// waitMs is the budget for the banner to *appear*. The full 3s wait is needed on a fresh
+// browser context (async CMP scripts); once a crawl has passed its first page the consent
+// state is already in the context's cookies, so later pages use a short budget instead of
+// paying ~5s per page on sites that have no banner at all.
+async function attemptDismiss(page: Page, waitMs = 3000): Promise<boolean> {
+  const scale = waitMs / 3000;
+  if (await tryClickKnownSelector(page, KNOWN_COOKIE_REJECT_SELECTORS, waitMs)) return true;
+  if (await tryClickByText(page, COOKIE_REJECT_TEXT_PATTERN, Math.max(50, 1000 * scale))) return true;
+  if (await tryClickKnownSelector(page, KNOWN_COOKIE_ACCEPT_SELECTORS, Math.max(50, 500 * scale))) return true;
+  if (await tryClickByText(page, COOKIE_ACCEPT_TEXT_PATTERN, Math.max(50, 500 * scale))) return true;
   return false;
 }
 
@@ -90,9 +95,9 @@ async function recoverFromUnexpectedNavigation(page: Page, originalUrl: string):
 // Used both by the crawler (during explore) and by generated Playwright tests (each test
 // run gets a fresh browser context with no stored consent, so every page hits the banner
 // again — this must run in both places, not just the crawl).
-export async function dismissCookieBanner(page: Page): Promise<boolean> {
+export async function dismissCookieBanner(page: Page, opts: { waitMs?: number } = {}): Promise<boolean> {
   const originalUrl = page.url();
-  const dismissed = await attemptDismiss(page);
+  const dismissed = await attemptDismiss(page, opts.waitMs);
   if (dismissed) {
     await recoverFromUnexpectedNavigation(page, originalUrl);
   }

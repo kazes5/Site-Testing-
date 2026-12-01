@@ -1,414 +1,316 @@
 "use client";
 
-import { useState } from "react";
-import type { PageRecord, Sitemap, TestPlan, TestCase, TestResult } from "@/lib/types";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CATEGORY_ORDER, CatalogAction, PLANNED, humanize, prerequisites } from "@/components/catalog";
 
-type Tab = "plan" | "files" | "results";
+type OptionValues = Record<string, Record<string, unknown>>;
 
-// Page -> Component -> ordered test results, for the grouped drill-down view.
-function groupResults(results: TestResult[]): Map<string, Map<string, TestResult[]>> {
-  const byPage = new Map<string, Map<string, TestResult[]>>();
-  for (const r of results) {
-    const pageKey = r.pageUrl || r.pageId;
-    if (!byPage.has(pageKey)) byPage.set(pageKey, new Map());
-    const byComponent = byPage.get(pageKey)!;
-    if (!byComponent.has(r.componentName)) byComponent.set(r.componentName, []);
-    byComponent.get(r.componentName)!.push(r);
+const PRESETS: { label: string; ids: string[]; note?: string }[] = [
+  { label: "Map only", ids: ["discover", "extract"] },
+  { label: "Discover only", ids: ["discover"] },
+];
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
   }
-  return byPage;
 }
 
-export default function Home() {
+function NewRun() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [actions, setActions] = useState<CatalogAction[]>([]);
   const [url, setUrl] = useState("");
-  const [maxPages, setMaxPages] = useState(15);
+  const [selected, setSelected] = useState<Set<string>>(new Set(["discover", "extract"]));
+  const [options, setOptions] = useState<OptionValues>({});
+  const [openOptions, setOpenOptions] = useState<string | null>(null);
+  const [maxPages, setMaxPages] = useState(20);
   const [maxDepth, setMaxDepth] = useState(2);
-  const [watch, setWatch] = useState(false); // "Watch" mode: visible browser window
-  const [runId, setRunId] = useState<string | null>(null);
+  const [include, setInclude] = useState("");
+  const [exclude, setExclude] = useState("");
+  const [delayMs, setDelayMs] = useState(0);
+  const [respectRobots, setRespectRobots] = useState(true);
+  const [watch, setWatch] = useState(false);
+  const [attested, setAttested] = useState(false);
+  const [allowSubmissions, setAllowSubmissions] = useState(false);
+  const [allowIntrusive, setAllowIntrusive] = useState(false);
+  const [confirmHost, setConfirmHost] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
+  const [starting, setStarting] = useState(false);
 
-  const [exploring, setExploring] = useState(false);
-  const [pages, setPages] = useState<PageRecord[]>([]);
-  const [sitemap, setSitemap] = useState<Sitemap | null>(null);
-  const [cookieDismissals, setCookieDismissals] = useState<string[]>([]);
-
-  const [analyzing, setAnalyzing] = useState(false);
-  const [plan, setPlan] = useState<TestPlan | null>(null);
-
-  const [tab, setTab] = useState<Tab>("plan");
-  const [generatedFiles, setGeneratedFiles] = useState<{ filePath: string; testCount: number }[]>([]);
-  const [running, setRunning] = useState(false);
-  const [results, setResults] = useState<TestResult[]>([]);
-  const [runError, setRunError] = useState<string | null>(null);
-
-  async function startExplore() {
-    if (!url) return;
-    setExploring(true);
-    setRunId(null);
-    setPages([]);
-    setSitemap(null);
-    setCookieDismissals([]);
-    setPlan(null);
-    setGeneratedFiles([]);
-    setResults([]);
-
-    const res = await fetch("/api/explore", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, maxPages, maxDepth, watch }),
-    });
-    if (!res.body) {
-      setExploring(false);
-      return;
-    }
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const chunks = buffer.split("\n\n");
-      buffer = chunks.pop() ?? "";
-      for (const chunk of chunks) {
-        const line = chunk.replace(/^data: /, "").trim();
-        if (!line) continue;
-        const event = JSON.parse(line);
-        if (event.type === "run_started") {
-          setRunId(event.runId);
-        } else if (event.type === "page_captured") {
-          setPages((prev) => [...prev, event.page]);
-        } else if (event.type === "cookie_banner_dismissed") {
-          setCookieDismissals((prev) => [...prev, event.url]);
-        } else if (event.type === "done") {
-          setSitemap(event.sitemap);
-        }
-      }
-    }
-    setExploring(false);
-  }
-
-  async function runAnalysis() {
-    if (!sitemap) return;
-    setAnalyzing(true);
-    const res = await fetch("/api/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ runId: sitemap.runId }),
-    });
-    const data = await res.json();
-    setPlan(data);
-    setAnalyzing(false);
-    setTab("plan");
-  }
-
-  function toggleCase(pageId: string, componentIdx: number, tcId: string) {
-    if (!plan) return;
-    setPlan({
-      ...plan,
-      pages: plan.pages.map((p) =>
-        p.pageId !== pageId
-          ? p
-          : {
-              ...p,
-              components: p.components.map((c, i) =>
-                i !== componentIdx
-                  ? c
-                  : {
-                      ...c,
-                      testCases: c.testCases.map((tc) =>
-                        tc.id !== tcId ? tc : { ...tc, included: !tc.included }
-                      ),
-                    }
-              ),
-            }
-      ),
-    });
-  }
-
-  async function generateTests() {
-    if (!sitemap || !plan) return;
-    const res = await fetch("/api/generate-tests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ runId: sitemap.runId, plan }),
-    });
-    const data = await res.json();
-    setGeneratedFiles(data.files ?? []);
-    setTab("files");
-  }
-
-  async function runTests() {
-    setRunning(true);
-    setRunError(null);
-    try {
-      const res = await fetch("/api/run-tests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ runId: sitemap?.runId, watch }),
+  useEffect(() => {
+    fetch("/api/actions")
+      .then((r) => r.json())
+      .then((d) => {
+        setActions(d.actions);
+        setOptions(Object.fromEntries(d.actions.map((a: CatalogAction) => [a.id, { ...a.defaultOptions }])));
       });
+  }, []);
+
+  // "Re-run" prefills from an earlier run. Opt-ins and the attestation are never copied:
+  // every run asks for them again.
+  const from = params.get("from");
+  useEffect(() => {
+    if (!from) return;
+    fetch(`/api/runs/${from}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.run) return;
+        const run = d.run;
+        setUrl(run.url);
+        setSelected(new Set(run.actions.filter((a: any) => !a.autoIncluded).map((a: any) => a.id)));
+        setOptions((prev) => ({ ...prev, ...Object.fromEntries(run.actions.map((a: any) => [a.id, a.options ?? {}])) }));
+        setMaxPages(run.settings.maxPages);
+        setMaxDepth(run.settings.maxDepth);
+        setInclude((run.settings.includePatterns ?? []).join(", "));
+        setExclude((run.settings.excludePatterns ?? []).join(", "));
+        setDelayMs(run.settings.delayMs ?? 0);
+        setRespectRobots(run.settings.respectRobots ?? true);
+        setWatch(run.settings.headless === false);
+      });
+  }, [from]);
+
+  const locked = useMemo(() => prerequisites(selected, actions), [selected, actions]);
+  const effective = useMemo(() => new Set([...selected, ...locked]), [selected, locked]);
+  const chosen = actions.filter((a) => effective.has(a.id));
+  const needsSubmissionsChoice = chosen.some((a) => a.risk === "interactive");
+  const intrusive = chosen.filter((a) => a.risk === "intrusive");
+  const host = hostOf(url);
+  const needsHostConfirm = allowSubmissions || allowIntrusive || intrusive.length > 0;
+
+  const toggle = (id: string) => {
+    if (locked.has(id) && !selected.has(id)) return;
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelected(next);
+  };
+
+  const byCategory = CATEGORY_ORDER.map((cat) => ({
+    cat,
+    live: actions.filter((a) => a.category === cat),
+    planned: PLANNED.filter((p) => p.category === cat && !actions.some((a) => a.id === p.id)),
+  })).filter((g) => g.live.length || g.planned.length);
+
+  async function start() {
+    setErrors([]);
+    setStarting(true);
+    const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
+    const body = {
+      url: url.trim(),
+      actions: chosen.map((a) => ({ id: a.id, options: options[a.id] })),
+      settings: {
+        maxPages,
+        maxDepth,
+        includePatterns: list(include),
+        excludePatterns: list(exclude),
+        delayMs,
+        respectRobots,
+        headless: !watch,
+      },
+      attestation: attested,
+      optIns: { formSubmissions: allowSubmissions, intrusive: allowIntrusive },
+      confirmHost: needsHostConfirm ? confirmHost : undefined,
+    };
+    try {
+      const res = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json();
       if (!res.ok) {
-        setRunError([data.error, ...(data.details ?? [])].filter(Boolean).join("\n\n"));
-        setResults([]);
-      } else {
-        setResults(data.results ?? []);
+        setErrors(data.errors ?? [data.error ?? "Could not start the run"]);
+        setStarting(false);
+        return;
       }
+      router.push(`/runs/${data.runId}`);
     } catch (err: any) {
-      // e.g. the connection dropped mid-run — surface it instead of silently
-      // leaving the results tab looking like nothing happened.
-      setRunError(`Request failed: ${err?.message ?? String(err)}`);
-      setResults([]);
+      setErrors([`Request failed: ${err?.message ?? String(err)}`]);
+      setStarting(false);
     }
-    setRunning(false);
-    setTab("results");
   }
 
   return (
     <div className="app-shell">
       <div className="masthead">
-        <h1>Site Explorer</h1>
-        <span className="tag">explore → plan → generate → run</span>
+        <h1>New run</h1>
+        <span className="tag">URL → choose actions → watch → report</span>
       </div>
 
       <section className="panel">
-        <h2>1. Explore a site</h2>
-        <div className="form-row">
-          <div className="field">
-            <label>URL</label>
-            <input
-              className="url-input"
-              placeholder="https://example.com"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              disabled={exploring}
-            />
-          </div>
-          <div className="field">
-            <label>Max pages</label>
-            <input
-              type="number"
-              value={maxPages}
-              onChange={(e) => setMaxPages(Number(e.target.value))}
-              disabled={exploring}
-            />
-          </div>
-          <div className="field">
-            <label>Max depth</label>
-            <input
-              type="number"
-              value={maxDepth}
-              onChange={(e) => setMaxDepth(Number(e.target.value))}
-              disabled={exploring}
-            />
-          </div>
-          <label className="watch-toggle">
-            <input type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} disabled={exploring} />
-            Watch browser
-          </label>
-          <button className="primary" onClick={startExplore} disabled={exploring || !url}>
-            {exploring ? "Exploring…" : "Explore"}
-          </button>
-          {exploring && (
-            <span className="status-live">
-              <span className="dot" />{" "}
-              {watch ? "browser window is open — watch it navigate" : "exploring in a headless browser…"}
-            </span>
-          )}
+        <h2>1. Site</h2>
+        <div className="field">
+          <label htmlFor="url">URL</label>
+          <input id="url" className="url-input wide" placeholder="https://example.com" value={url} onChange={(e) => setUrl(e.target.value)} />
         </div>
       </section>
 
-      {(pages.length > 0 || exploring) && (
-        <section className="panel">
-          <h2>Sitemap ({pages.length}{sitemap ? "" : "…"})</h2>
-          {cookieDismissals.length > 0 && (
-            <p className="empty-hint">
-              Dismissed cookie consent banner on {cookieDismissals.length} page(s)
-            </p>
-          )}
-          <div className="sitemap-grid">
-            {pages.map((p) => (
-              <div className="page-card" key={p.id}>
-                {runId && <img src={`/api/runs/${runId}/files/screenshots/${encodeURIComponent(p.id)}.png`} alt={p.title} />}
-                <div className="meta">
-                  <div className="title">{p.title || p.id}</div>
-                  <div className="url">{p.url}</div>
-                </div>
-              </div>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>2. Actions</h2>
+          <div className="preset-row">
+            {PRESETS.map((p) => (
+              <button key={p.label} className="chip" onClick={() => setSelected(new Set(p.ids.filter((id) => actions.some((a) => a.id === id))))}>
+                {p.label}
+              </button>
             ))}
           </div>
-          {sitemap && !plan && (
-            <div style={{ marginTop: 16 }}>
-              <button className="primary" onClick={runAnalysis} disabled={analyzing}>
-                {analyzing ? "Analyzing pages…" : "2. Generate test plan"}
-              </button>
+        </div>
+        {byCategory.map(({ cat, live, planned }) => (
+          <div className="action-group" key={cat}>
+            <div className="action-group-title">{cat}</div>
+            <div className="action-grid">
+              {live.map((a) => {
+                const isLocked = locked.has(a.id) && !selected.has(a.id);
+                const checked = effective.has(a.id);
+                const requiredBy = chosen.filter((c) => c.dependsOn.includes(a.id)).map((c) => c.label);
+                const optKeys = Object.keys(a.defaultOptions ?? {});
+                return (
+                  <div className={`action-card ${checked ? "on" : ""}`} key={a.id}>
+                    <label className="action-card-head">
+                      <input type="checkbox" checked={checked} disabled={isLocked} onChange={() => toggle(a.id)} aria-label={a.label} />
+                      <span className="action-label">{a.label}</span>
+                      <span className={`risk risk-${a.risk}`}>{a.risk}</span>
+                    </label>
+                    <p className="action-desc">{a.description}</p>
+                    {isLocked && <p className="action-note">Required by {requiredBy.join(", ")}</p>}
+                    {optKeys.length > 0 && (
+                      <>
+                        <button className="link-button" onClick={() => setOpenOptions(openOptions === a.id ? null : a.id)}>
+                          {openOptions === a.id ? "Hide options" : "Options"}
+                        </button>
+                        {openOptions === a.id && (
+                          <div className="action-options">
+                            {optKeys.map((k) => {
+                              const v = options[a.id]?.[k];
+                              const set = (val: unknown) => setOptions((o) => ({ ...o, [a.id]: { ...o[a.id], [k]: val } }));
+                              return typeof v === "boolean" ? (
+                                <label key={k} className="inline-check">
+                                  <input type="checkbox" checked={v} onChange={(e) => set(e.target.checked)} /> {humanize(k)}
+                                </label>
+                              ) : (
+                                <label key={k} className="field compact">
+                                  <span>{humanize(k)}</span>
+                                  <input type="number" value={Number(v ?? 0)} onChange={(e) => set(Number(e.target.value))} />
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+              {planned.map((p) => (
+                <div className="action-card planned" key={p.id} title={`Arrives in Phase ${p.phase}`}>
+                  <div className="action-card-head">
+                    <input type="checkbox" disabled aria-label={`${p.label} (Phase ${p.phase})`} />
+                    <span className="action-label">{p.label}</span>
+                    <span className={`risk risk-${p.risk}`}>{p.risk}</span>
+                  </div>
+                  <p className="action-note">Phase {p.phase}</p>
+                </div>
+              ))}
             </div>
-          )}
-        </section>
-      )}
-
-      {plan && (
-        <section className="panel">
-          <div className="tabs">
-            <button className={tab === "plan" ? "active" : ""} onClick={() => setTab("plan")}>Test Plan</button>
-            <button className={tab === "files" ? "active" : ""} onClick={() => setTab("files")}>Generated Tests</button>
-            <button className={tab === "results" ? "active" : ""} onClick={() => setTab("results")}>Results</button>
           </div>
+        ))}
+        <p className="empty-hint">
+          AI test plans and Playwright test generation are still in the <a href="/classic">classic flow</a> until Phase 2.
+        </p>
+      </section>
 
-          {tab === "plan" && (
-            <div>
-              {plan.pages.length > 0 && plan.pages.every((pp) => pp.error) && (
-                <p style={{ color: "#c0392b" }}>
-                  Analysis failed on every page — check the server logs and your
-                  ANTHROPIC_API_KEY in .env.local (the .env.example placeholder
-                  will fail with a 401).
-                </p>
-              )}
-              <table className="plan-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 24 }}></th>
-                    <th>Component / Test case</th>
-                    <th style={{ width: 90 }}>Type</th>
-                    <th style={{ width: 70 }}>Priority</th>
-                    <th>Expected result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {plan.pages.map((pp) => (
-                    <>
-                      <tr className="page-divider" key={pp.pageId}>
-                        <td colSpan={5}>{pp.url}</td>
-                      </tr>
-                      {pp.error && (
-                        <tr key={`${pp.pageId}-error`}>
-                          <td></td>
-                          <td colSpan={4} style={{ color: "#c0392b" }}>
-                            Analysis failed: {pp.error}
-                          </td>
-                        </tr>
-                      )}
-                      {pp.components.map((c, ci) => (
-                        <>
-                          {c.testCases.map((tc: TestCase) => (
-                            <tr key={tc.id}>
-                              <td>
-                                <input
-                                  type="checkbox"
-                                  checked={tc.included}
-                                  onChange={() => toggleCase(pp.pageId, ci, tc.id)}
-                                />
-                              </td>
-                              <td>
-                                <strong>{c.name}</strong> — {tc.description}
-                              </td>
-                              <td><span className={`badge ${tc.type}`}>{tc.type}</span></td>
-                              <td><span className={`badge ${tc.priority}`}>{tc.priority}</span></td>
-                              <td>{tc.expectedResult}</td>
-                            </tr>
-                          ))}
-                        </>
-                      ))}
-                    </>
-                  ))}
-                </tbody>
-              </table>
-              <div style={{ marginTop: 16 }}>
-                <button className="primary" onClick={generateTests}>3. Generate Playwright tests</button>
-              </div>
-            </div>
-          )}
+      <section className="panel">
+        <h2>3. Crawl settings</h2>
+        <div className="form-row">
+          <label className="field">
+            <span className="field-label">Max pages</span>
+            <input type="number" min={1} max={1000} value={maxPages} onChange={(e) => setMaxPages(Number(e.target.value))} />
+          </label>
+          <label className="field">
+            <span className="field-label">Max depth</span>
+            <input type="number" min={0} max={10} value={maxDepth} onChange={(e) => setMaxDepth(Number(e.target.value))} />
+          </label>
+          <label className="field">
+            <span className="field-label">Delay between pages (ms)</span>
+            <input type="number" min={0} max={10000} step={100} value={delayMs} onChange={(e) => setDelayMs(Number(e.target.value))} />
+          </label>
+          <label className="field">
+            <span className="field-label">Only paths containing</span>
+            <input placeholder="/docs, /blog" value={include} onChange={(e) => setInclude(e.target.value)} />
+          </label>
+          <label className="field">
+            <span className="field-label">Skip paths containing</span>
+            <input placeholder="/admin, /cart" value={exclude} onChange={(e) => setExclude(e.target.value)} />
+          </label>
+        </div>
+        <div className="check-row">
+          <label className="inline-check">
+            <input type="checkbox" checked={respectRobots} onChange={(e) => setRespectRobots(e.target.checked)} /> Respect robots.txt
+          </label>
+          <label className="inline-check">
+            <input type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} /> Watch browser (visible window)
+          </label>
+        </div>
+      </section>
 
-          {tab === "files" && (
-            <div>
-              {generatedFiles.length === 0 ? (
-                <p className="empty-hint">No files generated yet — approve the plan and click "Generate Playwright tests".</p>
-              ) : (
-                <>
-                  <ul>
-                    {generatedFiles.map((f) => (
-                      <li key={f.filePath} style={{ marginBottom: 6 }}>
-                        <code className="filepath">{f.filePath}</code> — {f.testCount} test(s)
-                      </li>
-                    ))}
-                  </ul>
-                  <button className="primary" onClick={runTests} disabled={running}>
-                    {running ? "Running…" : "4. Run tests"}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
+      <section className="panel safety">
+        <h2>4. Permission & safety</h2>
+        <label className="inline-check strong">
+          <input type="checkbox" checked={attested} onChange={(e) => setAttested(e.target.checked)} />I own this site or have permission to test it.
+        </label>
+        <p className="empty-hint">Crawling sites you don&apos;t own or have permission to test may violate their terms.</p>
 
-          {tab === "results" && (
-            <div>
-              {runError ? (
-                <pre style={{ color: "#c0392b", whiteSpace: "pre-wrap" }}>{runError}</pre>
-              ) : results.length === 0 ? (
-                <p className="empty-hint">No results yet — run the generated tests.</p>
-              ) : (
-                <>
-                  <p className="empty-hint">
-                    {results.filter((r) => r.status === "passed").length} passed,{" "}
-                    {results.filter((r) => r.status !== "passed").length} failed — expand a row for
-                    step-by-step detail
-                  </p>
-                  {Array.from(groupResults(results)).map(([pageUrl, byComponent]) => (
-                    <div className="result-page-group" key={pageUrl}>
-                      <div className="page-divider" style={{ fontWeight: 650, padding: "8px 0" }}>
-                        {pageUrl}
-                      </div>
-                      {Array.from(byComponent).map(([componentName, rows]) => (
-                        <div key={componentName}>
-                          <div className="result-component-name">{componentName}</div>
-                          {rows.map((r) => (
-                            <details className="result-row" key={r.id}>
-                              <summary>
-                                <span className={`badge ${r.type}`}>{r.type}</span>
-                                <span className={`badge ${r.priority}`}>{r.priority}</span>
-                                <span className="desc">{r.description}</span>
-                                <span className="duration">{(r.duration / 1000).toFixed(1)}s</span>
-                                <span className={`status ${r.status}`}>{r.status.toUpperCase()}</span>
-                              </summary>
-                              <div className="result-detail">
-                                {r.steps.length > 0 && (
-                                  <ol className="step-list">
-                                    {r.steps.map((s, i) => (
-                                      <li key={i}>
-                                        <span className={`step-icon ${s.status}`}>
-                                          {s.status === "passed" ? "✓" : "✗"}
-                                        </span>
-                                        <span>
-                                          {s.title}
-                                          {s.errorMessage && <div className="step-error">{s.errorMessage}</div>}
-                                        </span>
-                                      </li>
-                                    ))}
-                                  </ol>
-                                )}
-                                {r.errorMessage && <div className="test-error">{r.errorMessage}</div>}
-                                {r.screenshotPath && (
-                                  <img
-                                    className="failure-screenshot"
-                                    src={`/api/runs/${sitemap?.runId}/files/${r.screenshotPath
-                                      .split("/")
-                                      .map(encodeURIComponent)
-                                      .join("/")}`}
-                                    alt={`Failure screenshot for ${r.description}`}
-                                  />
-                                )}
-                              </div>
-                            </details>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
-          )}
-        </section>
+        {needsSubmissionsChoice && (
+          <label className="inline-check">
+            <input type="checkbox" checked={allowSubmissions} onChange={(e) => setAllowSubmissions(e.target.checked)} />
+            Allow form submissions on this site (production sites are read-only otherwise)
+          </label>
+        )}
+        {intrusive.length > 0 && (
+          <div className="warning-box">
+            <strong>Intrusive actions selected:</strong> {intrusive.map((a) => a.label).join(", ")}. These send attack payloads or bursts of
+            requests.
+            <label className="inline-check">
+              <input type="checkbox" checked={allowIntrusive} onChange={(e) => setAllowIntrusive(e.target.checked)} />
+              Run intrusive tests against this site
+            </label>
+          </div>
+        )}
+        {needsHostConfirm && (
+          <label className="field">
+            <span className="field-label">Type the hostname to confirm{host ? `: ${host}` : ""}</span>
+            <input value={confirmHost} onChange={(e) => setConfirmHost(e.target.value)} placeholder={host || "example.com"} />
+          </label>
+        )}
+      </section>
+
+      {errors.length > 0 && (
+        <div className="error-box" role="alert">
+          <ul>
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        </div>
       )}
+
+      <div className="start-bar">
+        <span className="empty-hint">
+          {chosen.length} action{chosen.length === 1 ? "" : "s"} · up to {maxPages} pages · {watch ? "visible browser" : "headless"}
+        </span>
+        <button className="primary" onClick={start} disabled={starting || !url.trim() || chosen.length === 0 || !attested}>
+          {starting ? "Starting…" : "Start run"}
+        </button>
+      </div>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense>
+      <NewRun />
+    </Suspense>
   );
 }

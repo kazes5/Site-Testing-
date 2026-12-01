@@ -1,6 +1,6 @@
 # Site Explorer v2: Site Mapping, Test Actions & Reports Plan
 
-> **Status:** Phase 0 done (see §17), Phase 1 next. Decisions recorded in §16. This
+> **Status:** Phases 0 and 1 done (see §17), Phase 2 next. Decisions recorded in §16. This
 > builds on the v1 pipeline in `PLAN.md` (Explore → AI plan → Review → Generate tests →
 > Run tests). v1 is kept and becomes a few of the actions below.
 
@@ -729,4 +729,36 @@ tests with all output in the run folder.
   typed, the same as intrusive tests (§6.1 updated).
 - **The crawler spends about 5 s per page,** mostly in cookie-banner detection timeouts.
   That makes the crawler test slow (~25 s). Worth tuning in Phase 1.
+
+### Phase 1: Mapping ✅
+| Item | Where | Notes |
+|---|---|---|
+| `discover` action | `src/lib/actions/builtin/discover.ts`, `src/lib/discovery/` | robots.txt (groups, wildcards, `$`, longest match), sitemap.xml + indexes + gzip (capped), rendered BFS crawl ordered by depth, URL templates with a per-template sample cap, found-via (seed / sitemap / link), discovered-from, unique page ids, list of URLs not crawled with the reason, robots respected by default (the start URL is always crawled); fails if the start page can't load |
+| `extract` action | `src/lib/actions/builtin/extract.ts`, `src/lib/extract/` | page collector: forms (action, method, enctype, submit, hidden-field count), fields (label, name, id, type, required, disabled, visible, pattern/min/max/length/step/autocomplete/options), inputs outside forms, links and buttons incl. `[role=button]`, repeated nav/footer elements marked global; values never read |
+| Site graph + exports | `src/lib/map/` | one model used on server and client; link edges marked tree (first discovery) or global (navigation); `graph.json`, `map.mmd` (sections, readable, truncated), `map.dot` (complete) |
+| Runs API | `src/app/api/actions`, `src/app/api/runs/**` | catalog; create (400 with every validation and safety error) / list; state; delete; cancel; resume; action results; gate input; graph `?format=json\|mermaid\|dot`; SSE events with replay (`?since` / `Last-Event-ID`), heartbeat and `end` |
+| UI | `src/app/page.tsx`, `src/app/runs/**`, `src/components/` | New run (picker with prerequisites locked, presets, per-action options, crawl settings, safety panel with opt-ins + hostname confirmation; later-phase actions greyed out; Re-run prefills but never copies opt-ins); dashboard (live timeline, progress, cancel/resume/re-run/delete; Overview, Map with Cytoscape graph and node details, Pages, Forms, Log, Exports); history; v1 flow moved to `/classic` |
+| CLI | `scripts/map.ts` (`npm run map`) | same engine; `--i-have-permission` required; live progress; exit codes 0 / 1 / 2; doesn't mark the web server's active run as interrupted |
+| Tests | `tests/unit/`, `tests/fixtures/site.ts` | 59 tests; the fixture site covers robots, a gzipped sitemap index, a sitemap-only page, a JS-rendered link, a robots-disallowed page, templated product pages, a full form and a search box outside any form |
+
+**Verified end to end** on the production build in a headless browser: start a run from
+the form, reload mid-crawl (state replays), both actions complete, every tab renders, a map
+node opens its details, the runs page, the page at phone width with no horizontal scroll, and
+no browser console errors. Via the API: validation errors, SSE replay from a sequence
+number, cancel, delete and the three export formats.
+
+**Notes from Phase 1:**
+- **Faster crawling.** Cookie-banner detection now waits the full 3 s only on the first
+  page and about 0.5 s afterwards (consent lives in the browser context), down from about
+  5 s on every page of sites without a banner. Generated tests keep the full wait.
+- **Fixed a CLI-only crash.** Under `tsx`, esbuild's keep-names option inserts `__name()`
+  calls into functions sent to the page, which threw in the browser. Every crawl context
+  now gets a no-op shim (`src/lib/browserContext.ts`), guarded by a CLI test.
+- **Page ids are now unique.** v1 gave `/about` and `/about?x=1` the same id, so one
+  screenshot overwrote the other.
+- **Pages found only via the sitemap** show as separate roots on the map, which makes
+  orphan pages easy to spot.
+- **Not done in Phase 1:** a Settings page (host labels, extra denylist terms) — host
+  labels are only needed once interactive actions exist, so it moves to Phase 2 with
+  form validation.
 
