@@ -48,7 +48,7 @@ Phase 2 is built by a five-role team working in parallel git worktrees; the lead
 
 | Role | Current task |
 |---|---|
-| Frontend developer | UI review items R1–R10 (`docs/ui/REVIEW.md`): map colours from theme tokens + keyboard path, full ARIA tabs widget, scrollable regions, state classes, announcements |
+| Frontend developer | ✅ UI review items R1–R10 merged: map colours from theme tokens + keyboard page picker, full ARIA tabs widget (arrow/Home/End keys), focusable scroll regions, loading/empty/error states, status announcements, new-tab hints; result styles use tokens only. axe: 0 violations of any level on every dashboard tab, Settings and New run, light and dark, 1400px and 390px |
 | QA engineer | End-to-end teardown fails on any recorded mutation or dangerous request; post-merge baseline; gap tests (exported suite on a production host, reload while waiting at review, Settings label changing a run's mode) |
 | Full-stack devs A and B, UI expert | Done for Phase 2 |
 
@@ -67,6 +67,7 @@ pauses like this delay the work but lose nothing.
    - **QA:** report acceptance (numbers match action results, no secrets, both editions, multi-page PDF) and e2e downloads.
 3. **Carry-over items** (small, scheduled into Phase 3):
    - `test_result` run event in the contract (dev A emits it as an action event today).
+   - Short per-rule titles from the backend for grouped findings (the UI derives "Broken", "Http error" from rule ids today).
    - Shared `ActionResultResponse<T>` type; backend header grades (`ok | missing | weak`) instead of the UI's guess; `finalUrl` on crawled pages so `links` can skip its HEAD probe.
    - Replace the remaining `PLAN_V2 §…` references in code comments with `PLAN.md §…`.
    - Decisions for you: a light/dark theme toggle (today the theme follows the OS); upgrading `@anthropic-ai/sdk` (0.32) to get the server-side refusal fallback.
@@ -897,5 +898,5 @@ external links refusing automated checks are "check manually"; exported tests ty
 dummy password (never user data); `/classic` now prefers Anthropic when both keys are set;
 ai-plan fails only if every page fails.
 
-**Open before Phase 2 is marked done:** frontend UI review items R1–R10; QA's strict
-teardown and gap tests (see Status → In progress now).
+**Follow-ups:** frontend UI review items R1–R10 ✅ merged (axe clean on every page and tab
+in both themes and widths). QA's strict teardown and gap tests: in progress.
