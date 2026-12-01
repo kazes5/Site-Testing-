@@ -18,6 +18,20 @@ const TEXT_TYPES = new Set([
   "month", "week", "time", "color", "textarea",
 ]);
 
+/**
+ * Text of exactly `n` characters for length cases: a short per-field code ("qa3f9z" repeated)
+ * instead of "aaaa…". The code never occurs naturally (unlike the field's own name or
+ * "aaaa", which matches inside other values), so a check that a password value never leaks
+ * outside the runnable tests can't be fooled by a coincidental match.
+ */
+export function lengthFiller(f: { name: string | null; label: string | null; id: string | null }, n: number): string {
+  const key = f.name || f.id || f.label || "field";
+  let h = 2166136261;
+  for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const base = "qa" + h.toString(36).slice(0, 4);
+  return base.repeat(Math.ceil(n / base.length) + 1).slice(0, n);
+}
+
 export function fieldKind(f: FieldRecord): FieldKind | null {
   if (f.tag === "select") return "select";
   if (f.tag === "textarea") return "text";
@@ -239,14 +253,14 @@ export function planCases(form: FormRecord, runId: string, maxCases: number): { 
     if (fieldKind(f) !== "text" || ["number", "range", "date", "color"].includes(f.type)) continue;
     const min = f.constraints.minLength;
     if (min !== undefined && min > 1) {
-      cases.push({ kind: "too-short", target: f, overrides: new Map([[f, "a".repeat(min - 1)]]), expected: `${min - 1} character(s) in "${fieldName(f)}" (minlength ${min}) shows a validation error` });
+      cases.push({ kind: "too-short", target: f, overrides: new Map([[f, lengthFiller(f, min - 1)]]), expected: `${min - 1} character(s) in "${fieldName(f)}" (minlength ${min}) shows a validation error` });
     }
   }
   for (const f of fields) {
     if (fieldKind(f) !== "text" || ["number", "range", "date", "color"].includes(f.type)) continue;
     const max = f.constraints.maxLength;
     if (max !== undefined && max >= 0 && max < 5000) {
-      cases.push({ kind: "too-long", target: f, overrides: new Map([[f, "a".repeat(max + 1)]]), expected: `"${fieldName(f)}" accepts at most ${max} character(s)`, checkTruncation: max });
+      cases.push({ kind: "too-long", target: f, overrides: new Map([[f, lengthFiller(f, max + 1)]]), expected: `"${fieldName(f)}" accepts at most ${max} character(s)`, checkTruncation: max });
     }
   }
   for (const f of fields) {

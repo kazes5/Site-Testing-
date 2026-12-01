@@ -133,7 +133,13 @@ describe("form-validation, read-only mode (production host by default)", () => {
     expect(nativeCases.find((c) => c.kind === "too-short")).toMatchObject({ field: "Password", value: "[REDACTED]" });
     const recordText = JSON.stringify(run.result.data.records) + JSON.stringify(run.result.data.forms);
     expect(recordText).not.toContain("Qa-Test-Passw0rd!");
-    expect(recordText).not.toContain('"aaaaaaa"');
+    // the too-short password value actually typed (from the runnable test) appears nowhere else
+    const tooShort = run.result.data.tests.find((t) => t.tags.includes("too-short") && t.pageUrl?.endsWith("/qa/signup"))!;
+    const typed = tooShort.steps.find((st) => st.op === "fill" && /password|pw/i.test(st.locator) && st.value.length === 7);
+    expect(typed && "value" in typed ? typed.value : "").toMatch(/^qa/);
+    const pw = typed && "value" in typed ? typed.value : "";
+    expect(recordText).not.toContain(pw);
+    expect(JSON.stringify(run.events)).not.toContain(pw);
     expect(JSON.stringify(run.events)).not.toContain("Qa-Test-Passw0rd!");
   });
 });
