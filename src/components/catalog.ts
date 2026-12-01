@@ -9,7 +9,11 @@ export interface CatalogAction {
   kind: string;
   risk: "passive" | "interactive" | "intrusive";
   dependsOn: string[];
+  runsAfter?: string[];
   defaultOptions: Record<string, unknown>;
+  /** false when the action can't run here (e.g. ai-plan without an API key). */
+  available?: boolean;
+  unavailableReason?: string | null;
 }
 
 export const CATEGORY_ORDER = ["Mapping", "Functional", "Robustness", "Non-functional", "Security", "Maintenance", "Suite"];
@@ -59,5 +63,30 @@ export function prerequisites(selected: Set<string>, actions: CatalogAction[]): 
     }
   };
   selected.forEach(visit);
+  return out;
+}
+
+/**
+ * Actions that can't be selected: unavailable themselves, or needing (transitively) an
+ * unavailable action. Maps id → reason shown on the card.
+ */
+export function blockedActions(actions: CatalogAction[]): Map<string, string> {
+  const byId = new Map(actions.map((a) => [a.id, a]));
+  const out = new Map<string, string>();
+  const visit = (id: string, seen: Set<string>): string | null => {
+    if (out.has(id)) return out.get(id)!;
+    const a = byId.get(id);
+    if (!a || seen.has(id)) return null;
+    seen.add(id);
+    if (a.available === false) return a.unavailableReason || "Not available in this environment";
+    for (const dep of a.dependsOn) {
+      if (visit(dep, seen) !== null) return `Needs “${byId.get(dep)?.label ?? dep}”, which is unavailable`;
+    }
+    return null;
+  };
+  for (const a of actions) {
+    const reason = visit(a.id, new Set());
+    if (reason) out.set(a.id, reason);
+  }
   return out;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import type { SiteGraph, GraphNode } from "@/lib/map/graph";
 import type { ExtractData, FieldRecord } from "@/lib/extract/types";
@@ -13,7 +13,7 @@ export const fileUrl = (runId: string, rel: string) => `/api/runs/${runId}/files
 
 // ---------- Overview ----------
 
-export function OverviewTab({ runId, live, graph, discover }: { runId: string; live: LiveRun; graph: SiteGraph; discover: any }) {
+export function OverviewTab({ runId, live, graph, discover, children }: { runId: string; live: LiveRun; graph: SiteGraph; discover: any; children?: ReactNode }) {
   const extractedTotals = Object.values(live.extracted).reduce(
     (a, x) => ({ forms: a.forms + x.forms, fields: a.fields + x.fields }),
     { forms: 0, fields: 0 }
@@ -37,6 +37,7 @@ export function OverviewTab({ runId, live, graph, discover }: { runId: string; l
           </div>
         ))}
       </div>
+      {children}
       {d && (
         <div className="discovery-box">
           <strong>Discovery sources:</strong> robots.txt {d.discovery.robots?.found ? `found (${d.discovery.robots.disallowRules} disallow rule(s)${d.discovery.robots.respected ? ", respected" : ", ignored"})` : "not found"} ·{" "}
