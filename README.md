@@ -4,8 +4,8 @@ Enter a URL, choose which actions to run, watch them progress live, and browse t
 results: an interactive site map, every page, and every form, field and button. Runs are
 stored on disk, survive page reloads, and can be cancelled, resumed, re-run and deleted.
 
-See `PLAN_V2.md` for the full plan (action catalog, safety model, reports) and its
-progress (§17). `PLAN.md` is the original v1 plan.
+See `PLAN.md` for the plan and its current status (the Status section at the top is kept
+up to date). The original v1 plan is in `docs/history/PLAN_V1.md`.
 
 ## Setup
 
@@ -72,4 +72,4 @@ npm run typecheck
 - Local settings (`data/settings.json`) and saved login sessions (`data/auth/`) are gitignored.
 - Only test sites you own or have permission to test. Live sites are treated as production:
   interactive actions are read-only and intrusive actions are off unless you opt in for a
-  run and confirm the hostname (see `PLAN_V2.md` §6).
+  run and confirm the hostname (see `PLAN.md` §6).
