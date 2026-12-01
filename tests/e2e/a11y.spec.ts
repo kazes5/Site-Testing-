@@ -29,7 +29,7 @@ test("axe: no serious/critical violations on the dashboard (overview and result 
   await expect(page.locator(".pill").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   const problems: string[] = (await seriousViolations(page)).map((v) => `[overview] ${v}`);
-  for (const tab of ["Findings", "Tests", "Form validation", "Links", "Headers", "Smoke"]) {
+  for (const tab of ["Findings", "Tests", "Form validation", "Link checks", "Headers", "Smoke"]) {
     await openTab(page, tab);
     await page.waitForLoadState("networkidle");
     problems.push(...(await seriousViolations(page)).map((v) => `[${tab}] ${v}`));

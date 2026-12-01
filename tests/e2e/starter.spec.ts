@@ -94,7 +94,7 @@ test("starter tests preset end to end: start, live progress, reload mid-run, res
   });
 
   await test.step("Links, Headers and Smoke tabs render", async () => {
-    await openTab(page, "Links");
+    await openTab(page, "Link checks");
     await expect(page.locator(".run-main")).toContainText("/qa/missing");
     await expect(page.locator(".run-main .state-error")).toHaveCount(0);
 

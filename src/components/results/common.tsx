@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Severity } from "@/lib/actions/types";
 import { SEVERITY_LABEL, SEVERITY_ORDER } from "./types";
 import "./results.css";
@@ -96,10 +96,34 @@ export function Stat({ label, value, tone }: { label: string; value: ReactNode; 
   );
 }
 
-/** Wraps wide tables so they scroll inside their box instead of widening the page. */
+/**
+ * Wraps wide tables so they scroll inside their box instead of widening the page. When the
+ * table actually overflows, the wrapper becomes a named, focusable region so keyboard users
+ * can scroll it (WCAG 2.1.1; axe "scrollable-region-focusable"); otherwise it stays out of
+ * the tab order.
+ */
 export function TableScroll({ children, label }: { children: ReactNode; label?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrollable, setScrollable] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setScrollable(el.scrollWidth > el.clientWidth + 1);
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    if (el.firstElementChild) ro?.observe(el.firstElementChild);
+    return () => ro?.disconnect();
+  }, []);
+  const focusable = scrollable || !!label;
   return (
-    <div className="rx-table-scroll" role={label ? "region" : undefined} aria-label={label} tabIndex={label ? 0 : undefined}>
+    <div
+      ref={ref}
+      className="rx-table-scroll"
+      role={focusable ? "region" : undefined}
+      aria-label={focusable ? label ?? "Scrollable table" : undefined}
+      tabIndex={focusable ? 0 : undefined}
+    >
       {children}
     </div>
   );

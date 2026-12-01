@@ -181,7 +181,7 @@ details.rx-test summary .desc { min-width: 0; overflow-wrap: anywhere; }
 .rx-form-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rx-form-count { margin-left: auto; }
 .rx-case-outcome { font-weight: 600; white-space: nowrap; }
-.rx-case-note { font-size: 11px; margin-top: 2px; opacity: 0.85; font-weight: 400; }
+.rx-case-note { font-size: 11px; margin-top: 2px; font-weight: 400; } /* no opacity: it pushed the note below AA contrast on the pass/fail backgrounds */
 .case-matrix td.case { min-width: 150px; }
 .rx-skipped { list-style: none; padding: 0; margin: 0; font-size: 13px; }
 .rx-skipped li { padding: 8px 10px; border: 1px solid #ecd8b0; background: #fbf3e4; margin-bottom: 6px; }
