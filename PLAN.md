@@ -16,7 +16,7 @@
 | 0 | Foundation: run engine, events, action registry, safety framework, per-run folders | ✅ Done |
 | 1 | Mapping: discover, extract, site graph + exports, runs UI, CLI | ✅ Done |
 | 2 | Starter tests: smoke, links, form validation, headers; AI plan → review → export suite → run suite; Settings | ✅ Done |
-| 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | ⏳ Next — ready to start |
+| 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | 🔄 In progress (team started 2026-12-01) |
 | 4 | Flows, logins and input robustness | ⏳ Planned |
 | 5 | Non-functional: accessibility, performance, responsive & cross-browser, visual | ⏳ Planned |
 | 6 | Security: auth checks, injection & XSS, rate limits | ⏳ Planned |
@@ -44,26 +44,35 @@
 
 ### In progress now
 
-Nothing — Phase 2 closed on 2026-12-01. Phase 3 starts when you give the go-ahead.
+**Phase 3 (Report)**, same five-role team in parallel worktrees (brief: `docs/phase3/BRIEF.md`).
+The lead committed the contracts first: the report model (`src/lib/report/types.ts`), the
+rule catalog type (`src/lib/report/rules.ts`), the orchestrator that builds `report.json` when
+a run finishes (web server and CLI, `report_ready` event), placeholders per role, and the
+carry-over contract items (`test_result` / `report_ready` events, `ActionResultResponse<T>`,
+header grades, `PageRecord.finalUrl`).
 
-Phase 2 was built by a five-role team in parallel git worktrees (brief:
-`docs/phase2/BRIEF.md`); the lead owned the contracts, reviewed and merged every branch, and
-ran all suites before each push. Work was paused twice by the account's 5-hour usage limit
-and resumed with nothing lost.
+| Role | Task |
+|---|---|
+| Full-stack dev A | `buildReport`: summary, scores, top issues, sections, per-page appendix, methodology, narrative (template; AI-written when a key is set); rule catalog with plain-language text |
+| Full-stack dev B | HTML (self-contained), PDF (A4), CSV renderers, site-map image; report and branding API; header grades; `links` uses `finalUrl` |
+| Frontend developer | `/runs/<id>/report` with edition switch, downloads, regenerate, branding form; dashboard Report button; carry-overs (header grades, rule titles, shared result type) |
+| UI expert | Report template (both editions, print/A4, accessible), sample report model and specimen; light/dark/system theme toggle |
+| QA engineer | Report acceptance (consistency, no secrets, client edition without technical ids, PDF, CSV, branding, API) and e2e (report page, downloads, axe, theme toggle) |
 
 ### Next up
 
-1. **Phase 3 (Report)**, same team model:
+1. **Phase 3 (Report)**, in progress (see above). Original breakdown:
    - **Dev A:** `ReportBuilder` → `report.json` (category scores, top issues, per-page index), rule catalog with plain-language text for the client edition.
    - **Dev B:** report API (`/api/runs/:id/report?format=&edition=`), PDF via Playwright `page.pdf()`, CSV exports, regenerate on retry.
    - **Frontend:** `/runs/:id/report` with edition switch, downloads, optional branding fields.
    - **UI expert:** report template and print styles (A4), both editions, accessible HTML export.
    - **QA:** report acceptance (numbers match action results, no secrets, both editions, multi-page PDF) and e2e downloads.
 2. **Carry-over items** (small, scheduled into Phase 3):
-   - `test_result` run event in the contract (dev A emits it as an action event today).
+   - ✅ `test_result` run event added to the contract.
    - Short per-rule titles from the backend for grouped findings (the UI derives "Broken", "Http error" from rule ids today).
    - Shared `ActionResultResponse<T>` type; backend header grades (`ok | missing | weak`) instead of the UI's guess; `finalUrl` on crawled pages so `links` can skip its HEAD probe.
-   - Decisions for you: a light/dark theme toggle (today the theme follows the OS); upgrading `@anthropic-ai/sdk` (0.32) to get the server-side refusal fallback.
+   - Theme toggle: **building it** (system / light / dark) as a small UI-expert item in Phase 3.
+   - `@anthropic-ai/sdk` upgrade (0.32 → current, for the server-side refusal fallback): **not now**; it changes a dependency. Revisit when you want it.
 
 ### Plan change log
 
@@ -76,6 +85,7 @@ and resumed with nothing lost.
 | 2026-12-01 | Phase 2 run as a five-role team in parallel worktrees. New shared contracts: step format, per-action result types, soft ordering (`runsAfter`), action availability (`isAvailable`). |
 | 2026-12-01 | Safety: the passive crawl no longer follows links matching the dangerous-action list (e.g. "Sign out"); found on the `/qa/` fixture during Phase 2. Form validation never lets deliberately invalid submissions through, even in full mode. |
 | 2026-12-01 | This file renamed from `PLAN_V2.md` to `PLAN.md`; the v1 plan moved to `docs/history/`. All references in code and docs updated. |
+| 2026-12-01 | **Phase 3 started.** Defaults taken on the open questions: a system/light/dark theme toggle is built in Phase 3; the Anthropic SDK upgrade is deferred. Report contracts committed; reports are built automatically when a run finishes; branding logos limited to PNG/JPEG (SVG can carry script). |
 | 2026-12-01 | **Phase 2 done.** Follow-ups merged: UI review items R1–R10 (map follows the theme and has a keyboard page picker, full ARIA tabs, keyboard-scrollable tables, state and status announcements); QA's strict safety teardown (any data-changing or dangerous request fails the e2e run) and gap tests (exported suite against a production host blocks every mutation path; review gate survives reload and restart; a Settings label changes a run's mode end to end). |
 
 ---
@@ -681,7 +691,7 @@ features are built.
 - Design tokens, dark theme, accessibility pass on all pages.
 - ✅ *Exit:* "Starter tests" preset runs end to end, and the exported suite passes in plain Playwright. **Met** (acceptance + e2e suites).
 
-**Phase 3: Report** ⏳ next
+**Phase 3: Report** 🔄 in progress
 - ReportBuilder, in-app report, HTML/PDF/JSON/CSV, client and technical editions (§11).
 - Carry-over from Phase 2 (see Status → Next up).
 - ✅ *Exit:* every run produces a detailed report, and every later action automatically adds a section.

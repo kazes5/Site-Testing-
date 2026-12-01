@@ -1,4 +1,5 @@
 import type { ActionSummary, Finding } from "../actions/types";
+import type { TestRecord } from "../steps/types";
 
 export type RiskTier = "passive" | "interactive" | "intrusive";
 export type HostLabel = "production" | "staging" | "demo";
@@ -99,6 +100,8 @@ export type RunEventPayload =
   | { type: "request_blocked"; actionId?: string; method: string; url: string; reason: string }
   | { type: "action_skipped_dangerous"; actionId: string; label: string | null; locator?: string; matched: string }
   | { type: "log"; level: "info" | "warn" | "error"; actionId?: string; message: string }
+  | { type: "test_result"; actionId: string; record: TestRecord }
+  | { type: "report_ready"; generatedAt: string; error?: string }
   // Action-specific events (e.g. the crawler's page_found / page_captured), passed through as-is.
   | { type: "action_event"; actionId: string; name: string; data: unknown };
 

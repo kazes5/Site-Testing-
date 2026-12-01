@@ -107,6 +107,11 @@ export interface RunManagerOptions {
    * must not be marked interrupted just because another process started.
    */
   recoverInterrupted?: boolean;
+  /**
+   * Called once a run reaches a terminal status (completed, completed_with_errors,
+   * cancelled, failed), e.g. to build the report. Errors are logged on the run, never thrown.
+   */
+  onRunFinished?: (state: RunState) => Promise<void> | void;
 }
 
 /**
@@ -122,10 +127,12 @@ export class RunManager {
   private active: ActiveRun | null = null;
   private logs = new Map<string, EventLog>();
   private pumping: Promise<void> | null = null;
+  private readonly onRunFinished?: (state: RunState) => Promise<void> | void;
 
   constructor(opts: RunManagerOptions) {
     this.registry = opts.registry;
     this.launch = opts.launchBrowser ?? ((headless) => chromium.launch({ headless }));
+    this.onRunFinished = opts.onRunFinished;
     if (opts.recoverInterrupted !== false) this.recoverInterrupted();
   }
 
@@ -339,6 +346,18 @@ export class RunManager {
       } finally {
         this.active = null;
       }
+      await this.finished(runId);
+    }
+  }
+
+  private async finished(runId: string): Promise<void> {
+    if (!this.onRunFinished) return;
+    const state = readRunState(runId);
+    if (!state || !TERMINAL.includes(state.status)) return;
+    try {
+      await this.onRunFinished(state);
+    } catch (err) {
+      this.eventLog(runId).append({ type: "log", level: "error", message: `After-run step failed: ${errorMessage(err)}` });
     }
   }
 

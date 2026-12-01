@@ -247,3 +247,34 @@ describe("RunManager availability", () => {
     expect(() => m.createRun(req(["needs-key"]))).toThrow(/Needs key is not available: ANTHROPIC_API_KEY is not set/);
   });
 });
+
+describe("RunManager onRunFinished", () => {
+  it("runs once after a run finishes and never fails the run", async () => {
+    useTempDataDir();
+    const seen: string[] = [];
+    const m = new RunManager({
+      registry: testRegistry(),
+      onRunFinished: async (state) => {
+        seen.push(`${state.runId}:${state.status}`);
+        throw new Error("report exploded");
+      },
+    });
+    const { runId } = m.createRun(req(["check"]));
+    await m.idle();
+    expect(seen).toEqual([`${runId}:completed`]);
+    expect(readRunState(runId)!.status).toBe("completed");
+    const log = m.eventLog(runId).readSince(0);
+    expect(log.some((e) => e.type === "log" && e.level === "error" && e.message.includes("report exploded"))).toBe(true);
+  });
+
+  it("also runs for cancelled runs", async () => {
+    useTempDataDir();
+    const seen: string[] = [];
+    const m = new RunManager({ registry: testRegistry(), onRunFinished: (s) => void seen.push(s.status) });
+    const { runId } = m.createRun(req(["slow"]));
+    await waitFor(() => m.getRun(runId)?.status === "running");
+    m.cancel(runId);
+    await m.idle();
+    expect(seen).toEqual(["cancelled"]);
+  });
+});

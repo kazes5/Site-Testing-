@@ -3,6 +3,14 @@
 import type { TestPlan } from "../types";
 import type { GeneratedTest, TestRecord } from "../steps/types";
 
+/** What GET /api/runs/<id>/actions/<actionId> returns (actions/<id>/result.json). */
+export interface ActionResultResponse<T = unknown> {
+  actionId: string;
+  summary: import("./types").ActionSummary;
+  findings: import("./types").Finding[];
+  data: T;
+}
+
 /** Any action that produces tests puts them here; export-suite compiles every `tests` list. */
 export interface TestActionData {
   tests: GeneratedTest[];
@@ -51,7 +59,10 @@ export interface HeaderCheckPage {
   https: boolean;
   headers: Record<string, string | null>; // the headers we check, lower-cased; null = missing
   cookies: { name: string; secure: boolean; httpOnly: boolean; sameSite: string | null }[]; // values never recorded
+  /** Backend verdict per checked header (Phase 3); the UI shows this instead of guessing. */
+  grades?: Record<string, HeaderGrade>;
 }
+export type HeaderGrade = "ok" | "missing" | "weak" | "n/a";
 export interface HeadersData {
   pages: HeaderCheckPage[];
 }

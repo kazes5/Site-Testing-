@@ -5,7 +5,7 @@
 // The run is stored in data/runs/<runId>/ like any other, so it also appears in the web UI.
 import fs from "fs";
 import path from "path";
-import { createRegistry } from "../src/lib/runs";
+import { buildReportAfterRun, createRegistry } from "../src/lib/runs";
 import { RunManager, isRunRequestError } from "../src/lib/runs/runManager";
 import { runDir } from "../src/lib/runs/paths";
 import { readGraph } from "../src/lib/map/outputs";
@@ -72,7 +72,11 @@ async function main(): Promise<number> {
   if (format !== undefined && !["json", "mermaid", "dot"].includes(String(format))) throw new Error("--format must be json, mermaid or dot");
   const quiet = flags.has("quiet");
 
-  const manager = new RunManager({ registry: createRegistry(), recoverInterrupted: false });
+  const manager: RunManager = new RunManager({
+    registry: createRegistry(),
+    recoverInterrupted: false,
+    onRunFinished: (state) => buildReportAfterRun(state, manager),
+  });
   let state;
   try {
     state = manager.createRun({

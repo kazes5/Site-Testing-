@@ -12,6 +12,7 @@ export type FoundVia = "seed" | "sitemap" | "link" | "flow";
 export interface PageRecord {
   id: string; // unique within a run
   url: string;
+  finalUrl?: string; // after redirects (Phase 3); differs from url when the page redirected
   title: string;
   status: number;
   screenshotPath: string; // absolute (v1 test generator promotes it as a visual baseline)

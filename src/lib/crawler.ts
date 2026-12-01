@@ -279,9 +279,11 @@ export async function crawlSite(opts: CrawlOptions, onEvent: (event: ExploreEven
         for (const c of collectors) await c.afterLoad(page, pageCtx);
 
         const info = known.get(url)!;
+        const finalUrl = normalize(page.url());
         const record: PageRecord = {
           id,
           url,
+          ...(finalUrl !== url ? { finalUrl } : {}),
           title,
           status: response?.status() ?? 0,
           screenshotPath,
