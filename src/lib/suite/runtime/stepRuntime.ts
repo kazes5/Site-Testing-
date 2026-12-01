@@ -6,9 +6,9 @@
 //     fixture drives the same class.
 // So what the app reports and what CI runs can never drift apart.
 //
-// RULES for editing: this file must stay self-contained — no imports except `import type`
-// from "playwright" (rewritten to "@playwright/test" in the suite), no Node APIs, no path
-// aliases. After editing, regenerate the embedded copy:
+// RULES for editing: this file must stay self-contained — no imports except the type-only
+// import of the playwright package below (rewritten to @playwright/test in the suite), no
+// Node APIs, no path aliases. After editing, regenerate the embedded copy:
 //     npx tsx src/lib/suite/runtime/generate.ts
 // (tests/unit/suiteRuntime.test.ts fails while the copy is stale).
 
@@ -83,7 +83,7 @@ export function describeLocator(locator: string): string {
   return clip(locator, 80);
 }
 
-const SECRET_LOCATOR = /pass(word)?|pwd|secret|token|otp|cvv|cvc/i;
+const SECRET_LOCATOR = /pass(word)?|pwd|(^|[^a-z])pw([^a-z]|$)|secret|token|otp|cvv|cvc/i;
 
 export function stepTitle(step: RuntimeStep): string {
   switch (step.op) {

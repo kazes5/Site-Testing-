@@ -11,6 +11,9 @@ import { PageRecord, PagePlan, TestPlan, Sitemap } from "./types";
 export const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5";
 export const DEFAULT_OPENROUTER_MODEL = "openai/gpt-4o-mini";
 
+/** Environment variables the analyzer reads (process.env by default). */
+export type LlmEnv = Record<string, string | undefined>;
+
 export interface LlmRequest {
   system: string;
   text: string;
@@ -23,13 +26,13 @@ export interface AnalyzerProvider {
   complete(req: LlmRequest): Promise<string>;
 }
 
-export function llmUnavailableReason(env: NodeJS.ProcessEnv = process.env): string | null {
+export function llmUnavailableReason(env: LlmEnv = process.env): string | null {
   return env.ANTHROPIC_API_KEY || env.OPENROUTER_API_KEY
     ? null
     : "Set ANTHROPIC_API_KEY (or OPENROUTER_API_KEY) in the server environment to enable AI test suggestions.";
 }
 
-function anthropicProvider(env: NodeJS.ProcessEnv): AnalyzerProvider {
+function anthropicProvider(env: LlmEnv): AnalyzerProvider {
   const model = env.ANTHROPIC_MODEL || DEFAULT_ANTHROPIC_MODEL;
   let client: Anthropic | null = null;
   return {
@@ -62,7 +65,7 @@ function anthropicProvider(env: NodeJS.ProcessEnv): AnalyzerProvider {
   };
 }
 
-function openRouterProvider(env: NodeJS.ProcessEnv): AnalyzerProvider {
+function openRouterProvider(env: LlmEnv): AnalyzerProvider {
   const model = env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL;
   return {
     name: "openrouter",
@@ -102,7 +105,7 @@ function openRouterProvider(env: NodeJS.ProcessEnv): AnalyzerProvider {
 }
 
 /** Anthropic when ANTHROPIC_API_KEY is set, else OpenRouter when OPENROUTER_API_KEY is set, else null. */
-export function resolveProvider(env: NodeJS.ProcessEnv = process.env): AnalyzerProvider | null {
+export function resolveProvider(env: LlmEnv = process.env): AnalyzerProvider | null {
   if (env.ANTHROPIC_API_KEY) return anthropicProvider(env);
   if (env.OPENROUTER_API_KEY) return openRouterProvider(env);
   return null;

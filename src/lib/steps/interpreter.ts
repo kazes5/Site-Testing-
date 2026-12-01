@@ -34,9 +34,11 @@ class AbortedError extends Error {
   }
 }
 
-function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return promise;
+function abortable<T>(start: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return start();
   if (signal.aborted) return Promise.reject(new AbortedError());
+  const promise = start();
+  promise.catch(() => undefined); // an abandoned step may still fail later; that is expected
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(new AbortedError());
     signal.addEventListener("abort", onAbort, { once: true });
@@ -92,7 +94,7 @@ export async function runTest(page: Page, test: GeneratedTest, opts: RunTestOpti
       }
       const t0 = Date.now();
       try {
-        await abortable(runner.run(step), opts.signal);
+        await abortable(() => runner.run(step), opts.signal);
         steps.push({ index: i, op: step.op, title, status: "passed", durationMs: Date.now() - t0 });
       } catch (err) {
         if (err instanceof AbortedError) {
