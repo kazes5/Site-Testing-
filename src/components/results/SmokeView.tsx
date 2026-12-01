@@ -2,16 +2,16 @@
 
 import { Fragment, useId, useMemo, useState } from "react";
 import type { SmokeData, SmokePage } from "@/lib/actions/results";
-import { Stat, StateEmpty, TableScroll } from "./common";
+import { Stat, StateEmpty, TableScroll, NewTab } from "./common";
 import { pathOf, plural } from "./types";
 
 function List({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
     <div className="rx-list-block">
-      <h4 className="rx-detail-head">
+      <p className="rx-detail-head detail-label">
         {title} ({items.length})
-      </h4>
+      </p>
       <ul className="mono-list">
         {items.map((x, i) => (
           <li key={i}>{x}</li>
@@ -59,7 +59,7 @@ export function SmokeView({ data }: { data: SmokeData }) {
       {shown.length === 0 ? (
         <StateEmpty>Every page passed.</StateEmpty>
       ) : (
-        <TableScroll>
+        <TableScroll label="Smoke results per page">
           <table className="plan-table rx-smoke-table">
             <thead>
               <tr>
@@ -124,14 +124,15 @@ export function SmokeView({ data }: { data: SmokeData }) {
                             <p className="mono-dim">
                               <a href={p.url} target="_blank" rel="noreferrer" className="break">
                                 {p.url}
+                                <NewTab />
                               </a>
                             </p>
                             <List title="Uncaught exceptions" items={p.pageErrors} />
                             <List title="Console errors" items={p.consoleErrors} />
                             {p.failedRequests.length > 0 && (
                               <div className="rx-list-block">
-                                <h4 className="rx-detail-head">Failed resources ({p.failedRequests.length})</h4>
-                                <TableScroll>
+                                <p className="rx-detail-head detail-label">Failed resources ({p.failedRequests.length})</p>
+                                <TableScroll label={`Failed resources on ${pathOf(p.url)}`}>
                                   <table className="plan-table fields">
                                     <thead>
                                       <tr>

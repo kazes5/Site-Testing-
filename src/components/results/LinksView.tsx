@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { LinkCheck, LinksData } from "@/lib/actions/results";
-import { Segmented, Stat, StateEmpty, TableScroll } from "./common";
+import { Segmented, Stat, StateEmpty, TableScroll, NewTab } from "./common";
 import { pageLabel } from "./types";
 
 type Scope = "all" | "internal" | "external";
@@ -33,6 +33,7 @@ function FoundOn({ ids, pageUrls }: { ids: string[]; pageUrls?: Record<string, s
     x.url ? (
       <a href={x.url} target="_blank" rel="noreferrer" className="mono break">
         {x.label}
+        <NewTab />
       </a>
     ) : (
       <span className="mono">{x.label}</span>
@@ -102,7 +103,7 @@ export function LinksView({ data, pageUrls }: { data: LinksData; pageUrls?: Reco
       {shown.length === 0 ? (
         <StateEmpty>No links match these filters.</StateEmpty>
       ) : (
-        <TableScroll>
+        <TableScroll label="Link check results">
           <table className="plan-table rx-links-table">
             <thead>
               <tr>
@@ -121,6 +122,7 @@ export function LinksView({ data, pageUrls }: { data: LinksData; pageUrls?: Reco
                   <td>
                     <a href={l.url} target="_blank" rel="noreferrer" className="mono break">
                       {l.url}
+                      <NewTab />
                     </a>
                     {l.external && <span className="badge rx-ml">external</span>}
                     {!l.ok && <span className="test-status failed rx-ml">broken</span>}

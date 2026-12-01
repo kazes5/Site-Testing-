@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CATEGORY_ORDER, CatalogAction, PLANNED, blockedActions, humanize, prerequisites } from "@/components/catalog";
 
@@ -109,6 +109,7 @@ function NewRun() {
   const [allowIntrusive, setAllowIntrusive] = useState(false);
   const [confirmHost, setConfirmHost] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
+  const errorRef = useRef<HTMLDivElement>(null);
   const [starting, setStarting] = useState(false);
   const [presetNote, setPresetNote] = useState<string | null>(null);
 
@@ -191,6 +192,17 @@ function NewRun() {
     planned: PLANNED.filter((p) => p.category === cat && !actions.some((a) => a.id === p.id)),
   })).filter((g) => g.live.length || g.planned.length);
 
+  const missing = [
+    ...(!url.trim() ? ["enter a URL"] : []),
+    ...(chosen.length === 0 ? ["choose at least one action"] : []),
+    ...(!attested ? ["confirm you have permission"] : []),
+  ];
+
+  // After a failed start, move focus to the errors so screen readers read them.
+  useEffect(() => {
+    if (errors.length) errorRef.current?.focus();
+  }, [errors]);
+
   async function start() {
     setErrors([]);
     setStarting(true);
@@ -237,7 +249,16 @@ function NewRun() {
         <h2>1. Site</h2>
         <div className="field">
           <label htmlFor="url">URL</label>
-          <input id="url" className="url-input wide" placeholder="https://example.com" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <input
+            id="url"
+            type="url"
+            inputMode="url"
+            autoComplete="url"
+            className="url-input wide"
+            placeholder="https://example.com"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
         </div>
       </section>
 
@@ -425,7 +446,7 @@ function NewRun() {
       </section>
 
       {errors.length > 0 && (
-        <div className="error-box" role="alert">
+        <div className="error-box" role="alert" tabIndex={-1} ref={errorRef}>
           <ul>
             {errors.map((e) => (
               <li key={e}>{e}</li>
@@ -438,7 +459,17 @@ function NewRun() {
         <span className="empty-hint">
           {chosen.length} action{chosen.length === 1 ? "" : "s"} · up to {maxPages} pages · {watch ? "visible browser" : "headless"}
         </span>
-        <button className="primary" onClick={start} disabled={starting || !url.trim() || chosen.length === 0 || !attested}>
+        {missing.length > 0 && (
+          <span id="start-hint" className="field-hint">
+            To start: {missing.join(" · ")}
+          </span>
+        )}
+        <button
+          className="primary"
+          onClick={start}
+          disabled={starting || missing.length > 0}
+          aria-describedby={missing.length > 0 ? "start-hint" : undefined}
+        >
           {starting ? "Starting…" : "Start run"}
         </button>
       </div>

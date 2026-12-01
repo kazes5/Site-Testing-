@@ -21,6 +21,11 @@ export function useFileUrl(runId: string): (rel: string) => string {
   return (rel: string) => resolve(runId, rel);
 }
 
+/** Appended inside every target="_blank" link (WCAG 3.2.5 advisory; review R9). */
+export function NewTab() {
+  return <span className="visually-hidden"> (opens in a new tab)</span>;
+}
+
 // ---------- severity ----------
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
@@ -32,14 +37,10 @@ export function SeverityBar({ counts, label = "Findings by severity" }: { counts
   const total = SEVERITY_ORDER.reduce((a, s) => a + (counts[s] ?? 0), 0);
   const text = SEVERITY_ORDER.filter((s) => counts[s]).map((s) => `${counts[s]} ${s}`).join(", ") || "none";
   return (
-    <div className="sev-bar" role="img" aria-label={`${label}: ${text}`}>
-      {total === 0 ? (
-        <span className="sev-bar-empty" />
-      ) : (
-        SEVERITY_ORDER.filter((s) => counts[s]).map((s) => (
-          <span key={s} className={`sev-${s}`} style={{ flexGrow: counts[s] }} title={`${counts[s]} ${s}`} />
-        ))
-      )}
+    <div className="sev-bar" role="img" aria-label={total === 0 ? "No findings" : `${label}: ${text}`}>
+      {SEVERITY_ORDER.filter((s) => counts[s]).map((s) => (
+        <span key={s} className={`sev-${s}`} style={{ flexGrow: counts[s] }} title={`${counts[s]} ${s}`} />
+      ))}
     </div>
   );
 }
@@ -119,7 +120,7 @@ export function TableScroll({ children, label }: { children: ReactNode; label?: 
   return (
     <div
       ref={ref}
-      className="rx-table-scroll"
+      className="table-scroll rx-table-scroll"
       role={focusable ? "region" : undefined}
       aria-label={focusable ? label ?? "Scrollable table" : undefined}
       tabIndex={focusable ? 0 : undefined}

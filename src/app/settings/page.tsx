@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HostLabel } from "@/lib/runs/types";
 import type { AppSettings } from "@/lib/safety/settings";
-import { StateError, StateLoading } from "@/components/results";
+import { StateError, StateLoading, TableScroll } from "@/components/results";
 
 interface Row {
   key: number;
@@ -141,8 +141,8 @@ export default function SettingsPage() {
         </div>
       ) : (
         <form className="settings-form" onSubmit={save} noValidate>
-          <section className="panel">
-            <h2 id="labels-head">Host labels</h2>
+          <fieldset>
+            <legend>Host labels</legend>
             <p className="empty-hint">Hosts not listed here are treated as production. A label decides how interactive actions behave:</p>
             <ul className="rx-label-help">
               {LABELS.map((l) => (
@@ -154,8 +154,8 @@ export default function SettingsPage() {
             {rows.length === 0 ? (
               <p className="empty-hint">No hosts labelled yet — every site is treated as production.</p>
             ) : (
-              <div className="rx-table-scroll">
-                <table className="settings-table" aria-labelledby="labels-head">
+              <TableScroll label="Host labels">
+                <table className="settings-table">
                   <thead>
                     <tr>
                       <th scope="col">Host</th>
@@ -192,7 +192,7 @@ export default function SettingsPage() {
                             ))}
                           </select>
                         </td>
-                        <td>
+                        <td className="actions">
                           <button type="button" className="link-button danger" onClick={() => removeRow(r.key)} aria-label={`Remove ${r.host || `row ${i + 1}`}`}>
                             Remove
                           </button>
@@ -201,17 +201,17 @@ export default function SettingsPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             )}
             <div className="rx-settings-actions">
               <button type="button" className="secondary" onClick={addRow}>
                 Add host
               </button>
             </div>
-          </section>
+          </fieldset>
 
-          <section className="panel">
-            <h2>Dangerous-action terms</h2>
+          <fieldset>
+            <legend>Dangerous-action terms</legend>
             <p className="empty-hint">
               Buttons, links and forms whose label matches a denylist term are never clicked or submitted (on top of the built-in list: delete,
               sign out, pay…). Allowlist terms override the denylist, e.g. “remove filter”. One term per line, matched case-insensitively.
@@ -226,7 +226,7 @@ export default function SettingsPage() {
                 <textarea className="rx-textarea" value={allow} onChange={(e) => edit(() => setAllow(e.target.value))} placeholder="remove filter" />
               </label>
             </div>
-          </section>
+          </fieldset>
 
           {errors.length > 0 && (
             <div className="error-box" role="alert">
@@ -238,16 +238,13 @@ export default function SettingsPage() {
             </div>
           )}
 
-          <div className="start-bar">
-            {savedAt && (
-              <span className="rx-saved" role="status">
-                Saved at {savedAt}
-              </span>
-            )}
-            {dirty && !savedAt && <span className="empty-hint">Unsaved changes</span>}
+          <div className="form-actions">
             <button type="submit" className="primary" disabled={saving}>
               {saving ? "Saving…" : "Save settings"}
             </button>
+            <span role="status">
+              {savedAt ? <span className="saved">Saved at {savedAt}</span> : dirty ? <span className="empty-hint">Unsaved changes</span> : null}
+            </span>
           </div>
         </form>
       )}

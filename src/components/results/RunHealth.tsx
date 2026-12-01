@@ -62,7 +62,7 @@ export function RunHealth({
         {tests.length === 0 ? (
           <p className="empty-hint">No test results yet.</p>
         ) : (
-          <TableScroll>
+          <TableScroll label="Test totals by source">
             <table className="plan-table fields">
               <thead>
                 <tr>

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { buildSiteGraph, SiteGraph } from "@/lib/map/graph";
 import type { ExtractData } from "@/lib/extract/types";
 import type { Sitemap } from "@/lib/types";
 import type { ActionState } from "@/lib/runs/types";
 import { useRunEvents } from "@/components/run/useRunEvents";
-import { ExportsTab, FormsTab, LogTab, MapTab, OverviewTab, PagesTab, fileUrl } from "@/components/run/tabs";
+import { ExportsTab, FormsTab, LogTab, MapTab, NewTab, OverviewTab, PagesTab, fileUrl } from "@/components/run/tabs";
 import { useActionResults } from "@/components/run/useActionResults";
 import { ActionTab, FindingsTab, ReviewTab, SuiteTab, TestsTab, derive } from "@/components/run/resultTabs";
 import { RunHealth } from "@/components/results";
@@ -113,31 +113,73 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
   const pageUrls = useMemo(() => Object.fromEntries(graph.nodes.map((n) => [n.id, n.url])), [graph]);
   const d = useMemo(() => (run ? derive(run, slots, live.findings) : null), [run, slots, live.findings]);
 
+  // One polite live region announces status transitions (not every progress tick).
+  const [announcement, setAnnouncement] = useState("");
+  const [controlError, setControlError] = useState<string | null>(null);
+  const prevStatus = useRef<Map<string, string> | null>(null);
+  useEffect(() => {
+    if (!run) return;
+    const prev = prevStatus.current;
+    const next = new Map<string, string>(run.actions.map((a) => [a.id, a.status]));
+    next.set("__run", run.status);
+    prevStatus.current = next;
+    if (!prev) return; // first load: nothing changed yet
+    const messages: string[] = [];
+    for (const a of run.actions) {
+      if (prev.get(a.id) === a.status || a.status === "pending") continue;
+      const metric = a.summary?.metrics[0];
+      const words = a.status === "awaiting_input" ? "is waiting for your input" : a.status.replace(/_/g, " ");
+      messages.push(`${a.label} ${words}${a.status === "succeeded" && metric ? `: ${metric.label} ${metric.value}` : ""}${a.error ? `: ${a.error}` : ""}.`);
+    }
+    if (prev.get("__run") !== run.status) messages.push(`Run ${run.status.replace(/_/g, " ")}.`);
+    if (messages.length) setAnnouncement(messages.slice(-2).join(" "));
+  }, [run]);
+
   if (live.error) {
     return (
       <div className="app-shell">
-        <div className="error-box">{live.error}</div>
-        <Link href="/runs">Back to runs</Link>
+        <div className="state-error" role="alert">
+          <h3>Couldn&apos;t load this run</h3>
+          <p>
+            {live.error}. <Link href="/runs">Back to runs</Link>
+          </p>
+        </div>
       </div>
     );
   }
-  if (!run) return <div className="app-shell empty-hint">Loading run…</div>;
+  if (!run)
+    return (
+      <div className="app-shell">
+        <div className="state-loading" role="status">
+          Loading run…
+        </div>
+      </div>
+    );
 
   const overall = run.actions.length ? run.actions.reduce((a, x) => a + actionFraction(x), 0) / run.actions.length : 0;
   const canResume = ["interrupted", "failed", "cancelled", "completed_with_errors"].includes(run.status);
 
+  const errorOf = async (res: Response) => (await res.json().catch(() => ({})))?.error ?? `The server answered ${res.status}`;
   async function post(path: string) {
     setBusy(true);
-    const res = await fetch(`/api/runs/${runId}/${path}`, { method: "POST" });
-    setBusy(false);
-    if (!res.ok) alert((await res.json()).error);
-    return res.ok;
+    setControlError(null);
+    try {
+      const res = await fetch(`/api/runs/${runId}/${path}`, { method: "POST" });
+      if (!res.ok) setControlError(`Could not ${path} the run: ${await errorOf(res)}`);
+      return res.ok;
+    } catch (err) {
+      setControlError(`Could not ${path} the run: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
   }
   async function remove() {
     if (!confirm("Delete this run and all its files?")) return;
-    const res = await fetch(`/api/runs/${runId}`, { method: "DELETE" });
-    if (res.ok) router.push("/runs");
-    else alert((await res.json()).error);
+    setControlError(null);
+    const res = await fetch(`/api/runs/${runId}`, { method: "DELETE" }).catch(() => null);
+    if (res?.ok) router.push("/runs");
+    else setControlError(`Could not delete the run: ${res ? await errorOf(res) : "request failed"}`);
   }
 
   const failedTests = d?.testTotals.reduce((a, t) => a + t.failed, 0) ?? 0;
@@ -156,6 +198,20 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
   ];
   const current = tabs.some((t) => t.id === tab) ? tab : "overview";
   const viewAction = current.startsWith("action:") ? run.actions.find((a) => a.id === current.slice(7)) : undefined;
+  const tabDomId = (id: string) => `tab-${id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+  // ARIA tabs: arrow keys move between tabs (selection follows focus), Home/End jump to the ends.
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = tabs.findIndex((t) => t.id === current);
+    let j = -1;
+    if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") j = 0;
+    else if (e.key === "End") j = tabs.length - 1;
+    if (j < 0) return;
+    e.preventDefault();
+    setTab(tabs[j].id);
+    document.getElementById(tabDomId(tabs[j].id))?.focus();
+  };
 
   return (
     <div className="app-shell wide">
@@ -171,6 +227,7 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
           <div className="mono-dim">
             <a href={run.url} target="_blank" rel="noreferrer">
               {run.url}
+              <NewTab />
             </a>{" "}
             · {elapsed(run.startedAt, run.finishedAt, now)} · {run.settings.headless ? "headless" : "visible browser"} · {run.safety.hostLabel}
             {run.safety.hostLabel === "production" ? ` (interactive actions ${run.safety.interactiveMode})` : ""}
@@ -200,6 +257,14 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
       <div className="bar big" role="progressbar" aria-valuenow={Math.round(overall * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Overall progress">
         <div className="bar-fill" style={{ width: `${Math.round(overall * 100)}%` }} />
       </div>
+      {controlError && (
+        <div className="state-error" role="alert">
+          <p>{controlError}</p>
+        </div>
+      )}
+      <p className="visually-hidden" role="status">
+        {announcement}
+      </p>
       {run.error && <div className="error-box">{run.error}</div>}
       {d?.reviewWaiting && current !== "review" && (
         <div className="warning-box rx-review-banner" role="status">
@@ -223,13 +288,24 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
           <div className="attest mono-dim">Permission confirmed {new Date(run.safety.attestedAt).toLocaleString()}</div>
         </aside>
         <section className="panel run-main">
-          <div className="tabs rx-tabs" role="tablist" aria-label="Run views">
+          <div className="tabs rx-tabs" role="tablist" aria-label="Run views" onKeyDown={onTabKey}>
             {tabs.map((t) => (
-              <button key={t.id} role="tab" aria-selected={current === t.id} className={current === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
+              <button
+                key={t.id}
+                id={tabDomId(t.id)}
+                role="tab"
+                type="button"
+                aria-selected={current === t.id}
+                aria-controls="run-tabpanel"
+                tabIndex={current === t.id ? 0 : -1}
+                className={current === t.id ? "active" : ""}
+                onClick={() => setTab(t.id)}
+              >
                 {t.label}
               </button>
             ))}
           </div>
+          <div id="run-tabpanel" role="tabpanel" aria-labelledby={tabDomId(current)} tabIndex={0} className="rx-tabpanel">
           {current === "overview" && (
             <OverviewTab runId={runId} live={live} graph={graph} discover={discover}>
               {d && (d.hasFindingsTab || d.hasTestsTab) && (
@@ -247,6 +323,7 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
           {current === "forms" && <FormsTab extract={extract} status={extractStatus} />}
           {current === "log" && <LogTab logs={live.logs} />}
           {current === "exports" && <ExportsTab runId={runId} ready={discoverStatus === "succeeded"} />}
+          </div>
         </section>
       </div>
     </div>

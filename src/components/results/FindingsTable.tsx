@@ -2,7 +2,7 @@
 
 import { Fragment, useId, useMemo, useState } from "react";
 import type { Finding, Severity } from "@/lib/actions/types";
-import { SeverityBadge, SeverityBar, StateEmpty, StateError, StateLoading, TableScroll, useFileUrl } from "./common";
+import { SeverityBadge, SeverityBar, StateEmpty, StateError, StateLoading, TableScroll, useFileUrl, NewTab } from "./common";
 import { SEVERITY_LABEL, SEVERITY_ORDER, countBySeverity, pageLabel, plural, severityRank } from "./types";
 
 interface Props {
@@ -17,6 +17,8 @@ interface Props {
   /** Hide the action filter/column (e.g. on a single action's tab). */
   singleAction?: boolean;
   emptyText?: string;
+  /** Accessible name of the table region (must be unique on the page). */
+  tableLabel?: string;
 }
 
 interface Group {
@@ -85,23 +87,27 @@ function Evidence({ runId, f }: { runId: string; f: Finding }) {
   if (!e) return null;
   const request = e.request !== undefined ? JSON.stringify(e.request, null, 2) : null;
   return (
-    <div className="finding-evidence">
+    <div className="rx-evidence">
       {e.value !== undefined && (
         <div>
           <span className="mono-dim">Value:</span> <code className="mono">{String(e.value)}</code>
         </div>
       )}
-      {e.snippet && <pre className="rx-snippet">{e.snippet}</pre>}
+      {e.snippet && <pre className="finding-evidence">{e.snippet}</pre>}
       {request && (
         <details className="rx-inline-details">
           <summary>Request</summary>
-          <pre className="rx-snippet">{request}</pre>
+          <pre className="finding-evidence">{request}</pre>
         </details>
       )}
       {e.screenshot && (
-        <a href={file(e.screenshot)} target="_blank" rel="noreferrer" className="rx-shot-link">
-          <img className="rx-shot" src={file(e.screenshot)} alt={`Screenshot: ${f.title}${f.url ? ` on ${f.url}` : ""}`} loading="lazy" />
-        </a>
+        <figure className="finding-evidence">
+          <a href={file(e.screenshot)} target="_blank" rel="noreferrer">
+            <img src={file(e.screenshot)} alt={`Screenshot: ${f.title}${f.url ? ` on ${f.url}` : ""}`} loading="lazy" />
+            <NewTab />
+          </a>
+          <figcaption>Screenshot · {e.screenshot}</figcaption>
+        </figure>
       )}
     </div>
   );
@@ -116,18 +122,19 @@ function Detail({ runId, group, pageUrls, id }: { runId: string; group: Group; p
     <div className="finding-detail" id={id}>
       {sameText && <p className="rx-desc">{first.description}</p>}
       {sameText && (
-        <p className="rx-reco">
+        <p className="rx-reco recommendation">
           <strong>Recommendation:</strong> {first.recommendation}
         </p>
       )}
       {first.helpUrl && (
         <p>
           <a href={first.helpUrl} target="_blank" rel="noreferrer">
-            Learn more about this rule<span className="rx-sr"> (opens in a new tab)</span>
+            Learn more about this rule
+            <NewTab />
           </a>
         </p>
       )}
-      <h4 className="rx-detail-head">Affected ({group.items.length})</h4>
+      <p className="rx-detail-head detail-label">Affected ({group.items.length})</p>
       <ul className="rx-affected">
         {items.map((f) => (
           <li key={f.id}>
@@ -136,6 +143,7 @@ function Detail({ runId, group, pageUrls, id }: { runId: string; group: Group; p
               {f.url ? (
                 <a href={f.url} target="_blank" rel="noreferrer" className="mono break">
                   {f.url}
+                  <NewTab />
                 </a>
               ) : (
                 <span className="mono">{pageLabel(f.pageId, undefined, pageUrls)}</span>
@@ -156,7 +164,7 @@ function Detail({ runId, group, pageUrls, id }: { runId: string; group: Group; p
             {!sameText && (
               <>
                 <p className="rx-desc">{f.description}</p>
-                <p className="rx-reco">
+                <p className="rx-reco recommendation">
                   <strong>Recommendation:</strong> {f.recommendation}
                 </p>
               </>
@@ -178,7 +186,7 @@ function Detail({ runId, group, pageUrls, id }: { runId: string; group: Group; p
  * Generic findings table for any action: filter by severity, action, page and rule, free-text
  * search, grouped by rule with an expandable detail per group.
  */
-export function FindingsTable({ runId, findings, error, actionLabels = {}, pageUrls, singleAction, emptyText }: Props) {
+export function FindingsTable({ runId, findings, error, actionLabels = {}, pageUrls, singleAction, emptyText, tableLabel = "Findings table" }: Props) {
   const uid = useId();
   const [q, setQ] = useState("");
   const [sevs, setSevs] = useState<Set<Severity>>(new Set(SEVERITY_ORDER));
@@ -235,7 +243,13 @@ export function FindingsTable({ runId, findings, error, actionLabels = {}, pageU
 
   if (error) return <StateError>{error}</StateError>;
   if (findings === null) return <StateLoading>Loading findings…</StateLoading>;
-  if (all.length === 0) return <StateEmpty>{emptyText ?? "No findings. Nothing to fix here."}</StateEmpty>;
+  if (all.length === 0)
+    return (
+      <StateEmpty>
+        <h3>No findings</h3>
+        <p>{emptyText ?? "Nothing to fix here."}</p>
+      </StateEmpty>
+    );
 
   const filtered = q || action || page || rule || sevs.size !== SEVERITY_ORDER.length;
   const clear = () => {
@@ -335,7 +349,7 @@ export function FindingsTable({ runId, findings, error, actionLabels = {}, pageU
         ))}
       </div>
       <SeverityBar counts={shownCounts} />
-      <p className="mono-dim rx-count" aria-live="polite">
+      <p className="mono-dim rx-count count" aria-live="polite">
         {plural(shown.length, "finding")}
         {grouped ? ` in ${plural(groups.length, "rule")}` : ""}
         {filtered ? ` (of ${all.length})` : ""}
@@ -349,7 +363,7 @@ export function FindingsTable({ runId, findings, error, actionLabels = {}, pageU
           </button>
         </StateEmpty>
       ) : (
-        <TableScroll>
+        <TableScroll label={tableLabel}>
           <table className="findings-table">
             <thead>
               <tr>
@@ -391,9 +405,6 @@ export function FindingsTable({ runId, findings, error, actionLabels = {}, pageU
                             toggleOpen(g.key);
                           }}
                         >
-                          <span className="rx-caret" aria-hidden>
-                            {isOpen ? "▾" : "▸"}
-                          </span>
                           {g.title}
                         </button>
                       </td>

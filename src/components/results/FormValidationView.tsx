@@ -88,7 +88,7 @@ export function FormValidationView({ data, hostLabel }: { data: FormValidationDa
             {f.cases.length === 0 ? (
               <StateEmpty>No cases were generated for this form.</StateEmpty>
             ) : (
-              <TableScroll>
+              <TableScroll label={`Validation cases for #${f.formId} on ${pathOf(f.url)}`}>
                 <table className="case-matrix">
                   <thead>
                     <tr>
@@ -112,8 +112,8 @@ export function FormValidationView({ data, hostLabel }: { data: FormValidationDa
                           <td className="rx-hide-narrow">{c.expected}</td>
                           <td className={`case ${cls}`}>
                             <span className="rx-case-outcome">
-                              <span aria-hidden>{cls === "pass" ? "✓" : cls === "fail" ? "✗" : "–"}</span> {OUTCOME_LABEL[c.outcome] ?? c.outcome}
-                              <span className="rx-sr">{cls === "pass" ? " (pass)" : cls === "fail" ? " (fail)" : ""}</span>
+                              {OUTCOME_LABEL[c.outcome] ?? c.outcome}
+                              <span className="visually-hidden">{cls === "pass" ? " (pass)" : cls === "fail" ? " (fail)" : ""}</span>
                             </span>
                             {c.note && <div className="rx-case-note">{c.note}</div>}
                           </td>
