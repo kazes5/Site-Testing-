@@ -176,6 +176,12 @@ recommendation, a valid severity and a stable 16-hex id; `mutations` = [].
 | No console errors on `/`, `/runs`, `/settings`, dashboard | `pages.spec.ts › no console errors` |
 | axe: no serious/critical violations on `/`, `/runs`, `/settings`, dashboard | `a11y.spec.ts` |
 
+Every E2E test uses a `page` that fails on any browser console error or uncaught page error
+(`tests/e2e/helpers.ts`). `pages.spec.ts` uses only Phase 1 actions (discover, extract) so it runs
+independently of the Phase 2 actions; the starter spec and the dashboard axe test start full
+Starter runs. Specs run serially on one worker (one active run at a time; settings are global),
+and `settings.spec.ts` restores default settings after each test.
+
 ## 5. Safety matrix
 
 | Host label | Opt-in | Hostname typed | Passive actions | Interactive (form-validation) | Valid submits | Intrusive | Test |
