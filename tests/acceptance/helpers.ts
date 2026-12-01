@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import type { ActionRegistry } from "@/lib/actions/registry";
 import type { ActionSummary, Finding } from "@/lib/actions/types";
-import { createRegistry } from "@/lib/runs";
+import { createRegistry, getRunManager } from "@/lib/runs";
 import { RunManager } from "@/lib/runs/runManager";
 import { readRunState } from "@/lib/runs/runStore";
 import type { HostLabel, RunEvent, RunRequest, RunState } from "@/lib/runs/types";
@@ -48,6 +48,13 @@ export interface QaEnvOptions {
   dataDirInRepo?: boolean;
   /** Custom registry (e.g. with a stub ai-plan). Defaults to createRegistry(). */
   registry?: ActionRegistry;
+  /**
+   * Use the app's own RunManager singleton (getRunManager(): the web server's wiring, which builds
+   * the report when a run finishes and emits report_ready) instead of a bare RunManager. The
+   * report API route handlers use the same singleton. One per test file (the singleton is per
+   * process; vitest runs each file in its own fork).
+   */
+  appManager?: boolean;
 }
 
 export function writeSettings(dataDir: string, settings: Partial<AppSettings>): void {
@@ -65,8 +72,14 @@ export async function startQaEnv(opts: QaEnvOptions = {}): Promise<QaEnv> {
   const dataDir = fs.mkdtempSync(path.join(parent, "se-qa-"));
   process.env.SE_DATA_DIR = dataDir;
   if (opts.hostLabels) writeSettings(dataDir, { hostLabels: opts.hostLabels });
-  const registry = opts.registry ?? createRegistry();
-  const manager = new RunManager({ registry });
+  let registry = opts.registry ?? createRegistry();
+  let manager: RunManager;
+  if (opts.appManager) {
+    manager = getRunManager();
+    registry = (manager as unknown as { registry: ActionRegistry }).registry ?? registry;
+  } else {
+    manager = new RunManager({ registry });
+  }
   return {
     site,
     dataDir,
