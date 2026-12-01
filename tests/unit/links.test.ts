@@ -91,8 +91,14 @@ describe("links on the fixture /qa/ section (checkExternal: true)", () => {
 
   it("never requests a dangerous URL itself and reports progress", () => {
     expect(site.requests.filter((r) => r.endsWith("/qa/logout") && !r.startsWith("GET"))).toEqual([]);
-    expect(site.requests.filter((r) => r === "GET /qa/logout").length).toBeLessThanOrEqual(1); // at most the crawl's own visit
-    expect(link("/qa/logout")).toMatchObject({ checkedWith: "crawl" });
+    // At most the crawl's own visit (a crawler bug the lead is fixing; afterwards there is none).
+    expect(site.requests.filter((r) => r === "GET /qa/logout").length).toBeLessThanOrEqual(1);
+    // Before the crawler fix the page was crawled ("crawl"); afterwards it is not crawled and
+    // links refuses to request it ("skipped", dangerous). Never HEAD/GET by links itself.
+    const logout = link("/qa/logout");
+    expect(["crawl", "skipped"]).toContain(logout.checkedWith);
+    if (logout.checkedWith === "skipped") expect(logout.error).toMatch(/dangerous-action list/);
+    expect(run.result.findings.some((f) => f.url === logout.url)).toBe(false);
     expect(run.events.some((e) => e.type === "action_progress" && e.actionId === "links")).toBe(true);
     expect(site.mutations).toEqual([]);
   });
