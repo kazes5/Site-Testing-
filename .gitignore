@@ -12,3 +12,6 @@ playwright-report/
 data/settings.json
 data/auth/
 data/fixtures/
+
+# Agent worktrees (each teammate works on its own branch; merged by the lead)
+.claude/worktrees/
