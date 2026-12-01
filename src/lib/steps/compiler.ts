@@ -1,0 +1,245 @@
+// Step compiler (PLAN_V2 §5.3): turns GeneratedTest[] into a self-contained Playwright project
+// under <runDir>/suite/. Specs call the `se` fixture, which runs each step with the same
+// runtime the in-app interpreter uses, so results line up test for test.
+//
+// Every user-controlled string reaches the generated TypeScript only through JSON.stringify
+// (a valid, fully escaped TS string literal) — never through comments or template literals.
+import fs from "fs";
+import path from "path";
+import { renderConfig, renderFixtures, renderPackageJson, renderReadme, renderRuntime, SuiteGuardConfig } from "../suite/templates";
+import { zipDirectory } from "../suite/zip";
+import { needsConsentDismissal, stepTitle } from "../suite/runtime/stepRuntime";
+import type { GeneratedTest, Step } from "./types";
+
+export const SUITE_DIR = "suite";
+export const SUITE_ZIP = "suite/suite.zip";
+
+const lit = (s: string) => JSON.stringify(s);
+
+function num(n: number, what: string): string {
+  if (typeof n !== "number" || !Number.isFinite(n)) throw new Error(`${what} must be a finite number`);
+  return String(n);
+}
+
+function str(v: unknown, what: string): string {
+  if (typeof v !== "string") throw new Error(`${what} must be a string`);
+  return lit(v);
+}
+
+/** One step as a call on the `se` fixture, e.g. `await se.fill("#email", "a@example.com");`. */
+export function compileStep(step: Step): string {
+  const s = step as Step & Record<string, unknown>;
+  const call = (method: string, ...args: string[]) => `await se.${method}(${args.join(", ")});`;
+  switch (step.op) {
+    case "goto":
+      return call("goto", str(s.url, "goto.url"));
+    case "click":
+    case "check":
+    case "submit":
+    case "expectVisible":
+    case "expectHidden":
+    case "expectInvalid":
+      return call(step.op, str(s.locator, `${step.op}.locator`));
+    case "fill":
+      return call("fill", str(s.locator, "fill.locator"), str(s.value, "fill.value"));
+    case "select":
+      return call("select", str(s.locator, "select.locator"), str(s.value, "select.value"));
+    case "press":
+      return call("press", str(s.locator, "press.locator"), str(s.key, "press.key"));
+    case "back":
+    case "reload":
+    case "clearCookies":
+    case "waitForLoad":
+    case "expectNoConsoleErrors":
+    case "expectNoFailedRequests":
+    case "expectNoNavigation":
+      return call(step.op);
+    case "expectUrl":
+      return call("expectUrl", str(s.template, "expectUrl.template"));
+    case "expectStatus":
+      return call("expectStatus", num(step.max, "expectStatus.max"));
+    case "expectText":
+      return call("expectText", str(s.locator, "expectText.locator"), str(s.text, "expectText.text"));
+    case "expectNoRequest":
+      return call("expectNoRequest", str(s.method, "expectNoRequest.method"), str(s.urlPattern, "expectNoRequest.urlPattern"));
+    case "screenshot":
+      return call("screenshot", str(s.name, "screenshot.name"));
+    default:
+      throw new Error(`Unknown step op "${(step as { op: string }).op}"`);
+  }
+}
+
+const TAG_RE = /^[A-Za-z0-9_.:-]{1,100}$/;
+
+/** Playwright tag for a test id; ids with other characters get a stable hashed tag. */
+export function testTag(id: string): string {
+  if (TAG_RE.test(id)) return `@${id}`;
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (Math.imul(31, h) + id.charCodeAt(i)) | 0;
+  const slug = id.replace(/[^A-Za-z0-9_.:-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  return `@${slug || "test"}-${(h >>> 0).toString(36)}`;
+}
+
+function slug(s: string): string {
+  return s.replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "x";
+}
+
+/** Path of the spec file (relative to suite/) a test goes into: grouped by source action and page. */
+export function specPathFor(test: GeneratedTest): string {
+  return `tests/${slug(test.actionId)}/${slug(test.pageId ?? "site")}.spec.ts`;
+}
+
+function compileTest(test: GeneratedTest, indent: string, tag: string): string {
+  if (!Array.isArray(test.steps) || test.steps.length === 0) throw new Error(`Test ${test.id} has no steps`);
+  const lines = [
+    `${indent}test(${lit(test.title || test.id)}, { tag: ${lit(tag)}, annotation: { type: "se-test-id", description: ${lit(test.id)} } }, async ({ se }) => {`,
+  ];
+  if (needsConsentDismissal(test.steps)) lines.push(`${indent}  se.consent();`);
+  for (const step of test.steps) lines.push(`${indent}  ${compileStep(step)}`);
+  lines.push(`${indent}});`);
+  return lines.join("\n");
+}
+
+/** The source of one spec file (all its tests share an action and a page). */
+export function compileSpec(tests: GeneratedTest[], specPath: string, tags?: Map<string, string>): string {
+  const depth = specPath.split("/").length - 1;
+  const fixtures = `${"../".repeat(depth)}fixtures`;
+  const first = tests[0];
+  const describe = `${first.actionId} — ${first.pageUrl ?? first.pageId ?? "site"}`;
+  const body = tests.map((t) => compileTest(t, "  ", tags?.get(t.id) ?? testTag(t.id))).join("\n\n");
+  return [
+    `// Generated by Site Explorer — regenerate with export-suite rather than editing by hand.`,
+    `import { test } from ${lit(fixtures)};`,
+    ``,
+    `test.describe(${lit(describe)}, () => {`,
+    body,
+    `});`,
+    ``,
+  ].join("\n");
+}
+
+export interface CompileOptions {
+  suiteDir: string; // absolute, usually <runDir>/suite (replaced entirely)
+  guard: SuiteGuardConfig;
+  source: { runId: string; url: string };
+  /** Visual baselines: screenshot step name → absolute path of the image to promote. */
+  baselines?: Record<string, string>;
+  generatedAt?: string;
+  zip?: boolean; // default true
+}
+
+export interface ManifestTest {
+  id: string;
+  tag: string;
+  actionId: string;
+  title: string;
+  pageId?: string;
+  pageUrl?: string;
+  file: string; // relative to suite/
+  steps: { op: Step["op"]; title: string }[];
+}
+
+export interface SuiteManifest {
+  version: 1;
+  generatedAt: string;
+  source: { runId: string; url: string };
+  mode: "read-only" | "full";
+  tests: ManifestTest[];
+}
+
+export interface CompileResult {
+  files: { path: string; tests: number }[]; // spec files, relative to suite/
+  testCount: number;
+  sources: Record<string, number>;
+  duplicates: string[]; // test ids dropped because an earlier test had the same id
+  manifest: SuiteManifest;
+  zipPath?: string; // absolute
+}
+
+function snapshotFile(name: string): string {
+  return (name.replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 80) || "page") + ".png";
+}
+
+/** Writes the suite folder (config, fixtures, runtime, specs, baselines, manifest, README, zip). */
+export async function compileSuite(tests: GeneratedTest[], opts: CompileOptions): Promise<CompileResult> {
+  const generatedAt = opts.generatedAt ?? new Date().toISOString();
+  const seen = new Set<string>();
+  const duplicates: string[] = [];
+  const tags = new Set<string>();
+  const tagById = new Map<string, string>();
+  const unique: GeneratedTest[] = [];
+  for (const t of tests) {
+    if (seen.has(t.id)) {
+      duplicates.push(t.id);
+      continue;
+    }
+    seen.add(t.id);
+    let tag = testTag(t.id);
+    for (let i = 2; tags.has(tag); i++) tag = `${testTag(t.id)}-${i}`;
+    tags.add(tag);
+    tagById.set(t.id, tag);
+    unique.push(t);
+  }
+
+  const groups = new Map<string, GeneratedTest[]>();
+  for (const t of unique) {
+    const p = specPathFor(t);
+    groups.set(p, [...(groups.get(p) ?? []), t]);
+  }
+
+  fs.rmSync(opts.suiteDir, { recursive: true, force: true });
+  fs.mkdirSync(opts.suiteDir, { recursive: true });
+  const write = (rel: string, content: string) => {
+    const abs = path.join(opts.suiteDir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, content);
+  };
+
+  const files: CompileResult["files"] = [];
+  const manifestTests: ManifestTest[] = [];
+  const sources: Record<string, number> = {};
+  for (const [rel, group] of Array.from(groups.entries())) {
+    write(rel, compileSpec(group, rel, tagById));
+    files.push({ path: rel, tests: group.length });
+    for (const t of group) {
+      sources[t.actionId] = (sources[t.actionId] ?? 0) + 1;
+      manifestTests.push({
+        id: t.id,
+        tag: tagById.get(t.id)!,
+        actionId: t.actionId,
+        title: t.title || t.id,
+        ...(t.pageId ? { pageId: t.pageId } : {}),
+        ...(t.pageUrl ? { pageUrl: t.pageUrl } : {}),
+        file: rel,
+        steps: t.steps.map((s) => ({ op: s.op, title: stepTitle(s) })),
+      });
+      // Promote the crawl screenshot as the baseline of every screenshot step that has one.
+      for (const s of t.steps) {
+        if (s.op !== "screenshot") continue;
+        const from = opts.baselines?.[s.name];
+        if (!from || !fs.existsSync(from)) continue;
+        const to = path.join(opts.suiteDir, "__screenshots__", rel, snapshotFile(s.name));
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(from, to);
+      }
+    }
+  }
+
+  const manifest: SuiteManifest = { version: 1, generatedAt, source: opts.source, mode: opts.guard.mode, tests: manifestTests };
+  write("playwright.config.ts", renderConfig());
+  write("fixtures.ts", renderFixtures(opts.guard));
+  write("runtime.ts", renderRuntime());
+  write("package.json", renderPackageJson());
+  write("manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
+  write(
+    "README.md",
+    renderReadme({ url: opts.source.url, runId: opts.source.runId, generatedAt, mode: opts.guard.mode, testCount: unique.length, sources })
+  );
+
+  let zipPath: string | undefined;
+  if (opts.zip !== false) {
+    zipPath = path.join(opts.suiteDir, "suite.zip");
+    await zipDirectory(opts.suiteDir, zipPath, "suite");
+  }
+  return { files, testCount: unique.length, sources, duplicates, manifest, zipPath };
+}
