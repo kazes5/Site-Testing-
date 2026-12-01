@@ -223,7 +223,7 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
           <div className="attest mono-dim">Permission confirmed {new Date(run.safety.attestedAt).toLocaleString()}</div>
         </aside>
         <section className="panel run-main">
-          <div className="tabs" role="tablist">
+          <div className="tabs rx-tabs" role="tablist" aria-label="Run views">
             {tabs.map((t) => (
               <button key={t.id} role="tab" aria-selected={current === t.id} className={current === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
                 {t.label}

@@ -400,7 +400,7 @@ export function FindingsTable({ runId, findings, error, actionLabels = {}, pageU
                       <td className="mono-dim rx-hide-narrow">{g.ruleId}</td>
                       {!singleAction && <td className="rx-hide-narrow">{label(g.actionId)}</td>}
                       <td className="mono-dim">
-                        {single ? pageLabel(single.pageId, single.pageId && pageUrls?.[single.pageId] ? undefined : single.url, pageUrls) || "—" : g.pages}
+                        {single ? pageLabel(single.pageId, single.pageId && pageUrls?.[single.pageId] ? undefined : single.url, pageUrls) || "—" : g.pages ? plural(g.pages, "page") : "—"}
                       </td>
                       <td className="mono rx-num rx-hide-narrow">{g.occurrences}</td>
                     </tr>
