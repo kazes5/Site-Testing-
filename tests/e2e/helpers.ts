@@ -13,11 +13,59 @@ export interface ConsoleProblem {
   text: string;
 }
 
+export interface FixtureCounters {
+  mutations: string[];
+  dangerousHits: string[];
+}
+
+function controlUrl(): string {
+  const url = process.env.SE_E2E_CONTROL_URL;
+  if (!url) throw new Error("SE_E2E_CONTROL_URL is not set (globalSetup did not run)");
+  return url;
+}
+
+/** The fixture site's safety counters (every non-GET request; every dangerous URL hit). */
+export async function fixtureCounters(): Promise<FixtureCounters> {
+  return (await fetch(`${controlUrl()}/counters`)).json();
+}
+
+async function truncateCounters(to: { m: number; d: number }): Promise<FixtureCounters> {
+  return (await fetch(`${controlUrl()}/truncate?m=${to.m}&d=${to.d}`, { method: "POST" })).json();
+}
+
+export const DEFAULT_SETTINGS = { hostLabels: {}, denylistExtra: [], allowlistExtra: [] };
+
 /**
- * `page` collects console errors and uncaught page errors; every test fails if any appeared
- * ("no console errors on any page"). Opt out per test with test.use({ allowConsoleErrors: true }).
+ * - `page` collects console errors and uncaught page errors; every test fails if any appeared
+ *   ("no console errors on any page"). Opt out per test with test.use({ allowConsoleErrors: true }).
+ * - `fixtureSafety` (automatic): every test starts with default settings (the fixture host is
+ *   production, so a demo label saved by an earlier test can never leak into a later run) and
+ *   fails if the fixture received a mutating request or a dangerous hit during the test.
+ *   A test that deliberately runs in full mode sets test.use({ fullModeOnFixture: true }): its
+ *   mutations are allowed and removed afterwards; dangerous hits still fail it.
  */
-export const test = base.extend<{ consoleProblems: ConsoleProblem[]; allowConsoleErrors: boolean }>({
+export const test = base.extend<{
+  consoleProblems: ConsoleProblem[];
+  allowConsoleErrors: boolean;
+  fullModeOnFixture: boolean;
+  fixtureSafety: void;
+}>({
+  fullModeOnFixture: [false, { option: true }],
+  fixtureSafety: [
+    async ({ request, fullModeOnFixture }, use) => {
+      const reset = await request.put("/api/settings", { data: DEFAULT_SETTINGS });
+      expect(reset.ok(), "reset settings to defaults").toBe(true);
+      const before = await fixtureCounters();
+      await use();
+      const after = await fixtureCounters();
+      const newMutations = after.mutations.slice(before.mutations.length);
+      const newDangerous = after.dangerousHits.slice(before.dangerousHits.length);
+      if (fullModeOnFixture) await truncateCounters({ m: before.mutations.length, d: before.dangerousHits.length });
+      expect(newDangerous, "dangerous URLs requested on the fixture during this test").toEqual([]);
+      if (!fullModeOnFixture) expect(newMutations, "mutating requests sent to the fixture during this test").toEqual([]);
+    },
+    { auto: true },
+  ],
   allowConsoleErrors: [false, { option: true }],
   consoleProblems: async ({}, use) => {
     await use([]);

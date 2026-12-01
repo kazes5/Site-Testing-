@@ -176,7 +176,7 @@ describe("form-validation on a demo host with validSubmit: true (full mode)", ()
   it("invalid cases still show errors on the validated forms", () => {
     for (const p of ["/qa/signup", "/qa/signup-js"])
       for (const c of executed(formOn(fv.data, p)).filter((x) => x.kind !== "valid-submit")) expect(c.passed, `${p} ${c.kind}`).toBe(true);
-    // missing validation is still reported (the invalid submit now navigates instead of being blocked)
+    // missing validation is still reported; invalid submits are never let through, even in full mode
     expect(findingsByRule(fv.findings, "form-validation:required-not-enforced").length).toBeGreaterThan(0);
   });
 
@@ -193,5 +193,38 @@ describe("form-validation on a demo host with validSubmit: true (full mode)", ()
       if (file === path.join("actions", "form-validation", "result.json")) continue;
       for (const v of values) expect(text.includes(v), `password value found in ${file}`).toBe(false);
     }
+  });
+});
+
+// Design (accepted by the lead): form-validation never lets deliberately invalid submissions
+// through, even in full mode. Only valid-submit cases are wrapped in allowSubmissions(), and they
+// exist only with interactiveMode "full" AND validSubmit: true. So a demo host with default
+// options runs full mode yet sends zero mutations.
+describe("form-validation on a demo host with default options", () => {
+  let env: QaEnv;
+  let run: QaRun;
+  let fv: ResultFile<FormValidationData>;
+
+  beforeAll(async () => {
+    env = await startQaEnv({ hostLabels: { "127.0.0.1": "demo" } });
+    run = await runQa(env, ["form-validation"]);
+    fv = run.result<FormValidationData>("form-validation");
+  });
+  afterAll(() => env?.close());
+
+  it("runs full mode, executes no valid-submit case and sends zero mutations", () => {
+    expect(run.state.safety).toMatchObject({ hostLabel: "demo", interactiveMode: "full" });
+    expect(fv.data.mode).toBe("full");
+    for (const f of fv.data.forms) expect(f.cases.filter((c) => c.kind === "valid-submit" && c.outcome !== "skipped"), f.formId).toEqual([]);
+    expect(fv.data.mutatingRequestsSent).toBe(0);
+    expect(env.site.mutations).toEqual([]);
+    expect(env.site.dangerousHits).toEqual([]);
+  });
+
+  it("invalid submits on the form without validation are blocked, not let through", () => {
+    const f = formOn(fv.data, "/qa/signup-novalidate");
+    expect(executed(f).filter((c) => c.outcome === "navigated" || c.outcome === "accepted")).toEqual([]);
+    expect(executed(f).some((c) => c.outcome === "blocked-request")).toBe(true);
+    expect(findingsByRule(fv.findings, "form-validation:required-not-enforced").length).toBeGreaterThan(0);
   });
 });

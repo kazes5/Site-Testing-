@@ -7,6 +7,7 @@ import { ActionRegistry } from "@/lib/actions/registry";
 import type { AiPlanData, ReviewData } from "@/lib/actions/results";
 import type { ActionDefinition } from "@/lib/actions/types";
 import { createRegistry } from "@/lib/runs";
+import { RunManager } from "@/lib/runs/runManager";
 import { readRunState } from "@/lib/runs/runStore";
 import type { Sitemap, TestCase, TestPlan } from "@/lib/types";
 import { createQaRun, openRun, QaEnv, startQaEnv, waitFor } from "./helpers";
@@ -108,5 +109,59 @@ describe("review gate", () => {
     expect(state.status).toBe("cancelled");
     expect(state.actions.find((a) => a.id === "review")!.status).toBe("cancelled");
     expect(fs.existsSync(path.join(env.dataDir, "runs", created.runId, "test-plan.json"))).toBe(false);
+  });
+});
+
+// Gap test: a run waiting at the review gate survives a dashboard reload (events replay to the
+// gate) and a server restart (interrupted → Resume → waits at review again → approve → done),
+// without re-running the actions that already succeeded.
+describe("review gate across reload and restart", () => {
+  it("replays the gate, resumes after a restart and completes on approval", async () => {
+    // A dedicated manager plays the server that is about to "die" while the run waits.
+    const first = new RunManager({ registry: env.registry });
+    const created = first.createRun({
+      url: env.seed,
+      actions: [{ id: "discover", options: { useSitemap: false } }, { id: "review" }],
+      attestation: true,
+      settings: { maxPages: 30, maxDepth: 2 },
+    });
+    const runId = created.runId;
+    await waitFor(() => first.getRun(runId)?.status === "awaiting_input", 180_000, "review to wait for input");
+
+    // Reload: a fresh client replays the event log; the gate is the latest state, and a
+    // replay from the middle of the log (?since=N) still ends at the gate.
+    const events = first.eventLog(runId).readSince(0);
+    const lastRunStatus = [...events].reverse().find((e) => e.type === "run_status");
+    expect(lastRunStatus && lastRunStatus.type === "run_status" && lastRunStatus.status).toBe("awaiting_input");
+    expect(events[events.length - 1]).toMatchObject({ type: "awaiting_input", actionId: "review" });
+    const mid = events[Math.floor(events.length / 2)].seq;
+    expect(first.eventLog(runId).readSince(mid).at(-1)).toMatchObject({ type: "awaiting_input", actionId: "review" });
+    const waitingState = readRunState(runId)!;
+    expect(waitingState.status).toBe("awaiting_input");
+    const startedBefore = Object.fromEntries(waitingState.actions.map((a) => [a.id, a.startedAt]));
+
+    // Restart: a new process marks the waiting run interrupted.
+    const restarted = new RunManager({ registry: env.registry });
+    const interrupted = readRunState(runId)!;
+    expect(interrupted.status).toBe("interrupted");
+    expect(Object.fromEntries(interrupted.actions.map((a) => [a.id, a.status]))).toEqual({ discover: "succeeded", "ai-plan": "succeeded", review: "cancelled" });
+    expect(restarted.submitInput(runId, "review", { plan: {} })).toBe(false); // nothing waits before Resume
+
+    restarted.resume(runId);
+    await waitFor(() => restarted.getRun(runId)?.status === "awaiting_input", 60_000, "review to wait again after resume");
+    const resumed = restarted.getRun(runId)!;
+    // succeeded actions are not re-run
+    expect(resumed.actions.find((a) => a.id === "discover")!.startedAt).toBe(startedBefore.discover);
+    expect(resumed.actions.find((a) => a.id === "ai-plan")!.startedAt).toBe(startedBefore["ai-plan"]);
+
+    const plan = openRun(env, runId).result<AiPlanData>("ai-plan").data.plan;
+    expect(restarted.submitInput(runId, "review", { plan })).toBe(true);
+    await restarted.idle();
+    const done = readRunState(runId)!;
+    expect(done.status).toBe("completed");
+    const review = openRun(env, runId).result<ReviewData>("review").data;
+    expect(review.approvedCount).toBe(plan.pages.flatMap((p) => p.components.flatMap((c) => c.testCases)).filter((t) => t.included).length);
+    expect(JSON.parse(fs.readFileSync(path.join(env.dataDir, "runs", runId, "test-plan.json"), "utf-8"))).toEqual(review.plan);
+    // the abandoned first manager still holds its waiter in memory; it never touches the run again
   });
 });
