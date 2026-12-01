@@ -52,6 +52,10 @@ Phase 2 is built by a five-role team working in parallel git worktrees; the lead
 | QA engineer | End-to-end teardown fails on any recorded mutation or dangerous request; post-merge baseline; gap tests (exported suite on a production host, reload while waiting at review, Settings label changing a run's mode) |
 | Full-stack devs A and B, UI expert | Done for Phase 2 |
 
+Both follow-ups were paused by the account's 5-hour usage limit and resumed at 19:25 UTC
+with their saved work intact. Running five agents in parallel uses the limit quickly;
+pauses like this delay the work but lose nothing.
+
 ### Next up
 
 1. **Close Phase 2:** merge the follow-ups above, re-run all suites, then mark Phase 2 done.
