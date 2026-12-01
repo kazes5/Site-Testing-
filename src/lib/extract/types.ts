@@ -1,4 +1,4 @@
-// Structured page inventory produced by the `extract` action (PLAN_V2 §5.1).
+// Structured page inventory produced by the `extract` action (PLAN.md §5.1).
 
 export interface FieldRecord {
   locator: string;

@@ -21,7 +21,7 @@ export interface RequestGuardOptions {
 }
 
 /**
- * Mutating-request guard (PLAN_V2 §6.4), used by interactive actions:
+ * Mutating-request guard (PLAN.md §6.4), used by interactive actions:
  * - GET/HEAD/OPTIONS always pass;
  * - off-origin mutating requests (payments, third-party writes, beacons) are always aborted;
  * - in read-only mode every same-origin mutating request is aborted too;

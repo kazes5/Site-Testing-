@@ -1,4 +1,4 @@
-// Dangerous-action guard (PLAN_V2 §6.3): every click/submit by every engine is checked
+// Dangerous-action guard (PLAN.md §6.3): every click/submit by every engine is checked
 // here first. Matching elements are skipped and recorded, so the map shows what was *not*
 // explored. It stays on even when the user opts in to form submissions or intrusive tests.
 

@@ -1,4 +1,4 @@
-// In-app step interpreter (PLAN_V2 §5.3): runs a GeneratedTest live on a Playwright page and
+// In-app step interpreter (PLAN.md §5.3): runs a GeneratedTest live on a Playwright page and
 // returns a TestRecord with one human-readable result per step. The op implementations live
 // in src/lib/suite/runtime/stepRuntime.ts, which the exported suite runs too.
 import fs from "fs";

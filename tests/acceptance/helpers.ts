@@ -18,7 +18,7 @@ export const REPO_ROOT = path.resolve(__dirname, "..", "..");
 /** Discover on the QA section: no sitemap (the main site's sitemap would add non-QA pages). */
 export const QA_DISCOVER = { id: "discover", options: { useSitemap: false } };
 
-/** The Starter tests preset (PLAN_V2 §2.8). */
+/** The Starter tests preset (PLAN.md §2.8). */
 export const STARTER_PRESET = ["discover", "extract", "smoke", "links", "form-validation", "headers"];
 
 export interface ResultFile<T = unknown> {

@@ -1,4 +1,4 @@
-// Acceptance: safety gate (PLAN_V2 §6, §6.1) with the real Phase 2 registry, the action
+// Acceptance: safety gate (PLAN.md §6, §6.1) with the real Phase 2 registry, the action
 // contracts from the brief, action availability and the passive crawl's own safety.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRegistry } from "@/lib/runs";

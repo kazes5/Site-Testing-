@@ -1,5 +1,5 @@
 // Display metadata for the action picker. Registered actions come from /api/actions; the
-// rest of the PLAN_V2 catalog is shown greyed out with the phase it arrives in.
+// rest of the PLAN.md catalog is shown greyed out with the phase it arrives in.
 
 export interface CatalogAction {
   id: string;

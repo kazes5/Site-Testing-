@@ -1,6 +1,6 @@
 # Phase 2 team brief
 
-Read this first, then `PLAN_V2.md` (§2 catalog, §4 interfaces, §5.3 step format, §6 safety,
+Read this first, then `PLAN.md` (§2 catalog, §4 interfaces, §5.3 step format, §6 safety,
 §13 phase 2, §17 progress). The lead (the orchestrating session) owns this brief, the
 shared contracts and merging. Ask the lead (put questions in your final report) rather than
 changing a contract or another role's files.

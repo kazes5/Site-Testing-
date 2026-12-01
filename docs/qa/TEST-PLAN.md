@@ -1,6 +1,6 @@
 # Phase 2 test plan (QA)
 
-Owner: QA engineer. Covers the Phase 2 exit criterion from `PLAN_V2.md` §13: *the "Starter
+Owner: QA engineer. Covers the Phase 2 exit criterion from `PLAN.md` §13: *the "Starter
 tests" preset runs end to end, and the exported suite passes in plain Playwright*, plus the
 §6 / §6.1 safety guarantees, the Settings page and the dashboard views.
 
@@ -235,7 +235,7 @@ non-GET/HEAD/OPTIONS request).
 4. Zero mutating requests to the fixture in every read-only scenario (in-app and exported suite).
 5. The exported suite passes/fails test-for-test like the in-app records, in plain Playwright.
 6. Manual: one passive + read-only run against a real production site with no opt-ins shows
-   `mutatingRequestsSent: 0` (PLAN_V2 §14 real-world smoke).
+   `mutatingRequestsSent: 0` (PLAN.md §14 real-world smoke).
 
 ## 7. How to run
 

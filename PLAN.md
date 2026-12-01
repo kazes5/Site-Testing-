@@ -15,8 +15,8 @@
 |---|---|---|
 | 0 | Foundation: run engine, events, action registry, safety framework, per-run folders | ✅ Done |
 | 1 | Mapping: discover, extract, site graph + exports, runs UI, CLI | ✅ Done |
-| 2 | Starter tests: smoke, links, form validation, headers; AI plan → review → export suite → run suite; Settings | 🟡 Merged and green; finishing follow-ups |
-| 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | ⏳ Next |
+| 2 | Starter tests: smoke, links, form validation, headers; AI plan → review → export suite → run suite; Settings | ✅ Done |
+| 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | ⏳ Next — ready to start |
 | 4 | Flows, logins and input robustness | ⏳ Planned |
 | 5 | Non-functional: accessibility, performance, responsive & cross-browser, visual | ⏳ Planned |
 | 6 | Security: auth checks, injection & XSS, rate limits | ⏳ Planned |
@@ -28,8 +28,9 @@
 |---|---|
 | Type check, production build | clean |
 | Unit tests (`npm run test:unit`) | 130 passed |
-| Acceptance tests (`npm run test:acceptance`) | 89 passed, 1 skipped (intrusive actions; none exist yet) |
-| End-to-end browser tests incl. axe (`npm run test:e2e`) | 13 / 13 passed |
+| Acceptance tests (`npm run test:acceptance`) | 93 passed, 1 skipped (intrusive actions; none exist yet) |
+| End-to-end browser tests incl. axe (`npm run test:e2e`) | 14 / 14 passed; the run fails if the test site records any data-changing or dangerous request |
+| Accessibility (axe, every page and dashboard tab, light + dark, 1400px + 390px) | 0 violations of any level |
 
 ### Actions
 
@@ -43,33 +44,25 @@
 
 ### In progress now
 
-Phase 2 is built by a five-role team working in parallel git worktrees; the lead
-(orchestrating session) owns the contracts, reviews and merges (see `docs/phase2/BRIEF.md`).
+Nothing — Phase 2 closed on 2026-12-01. Phase 3 starts when you give the go-ahead.
 
-| Role | Current task |
-|---|---|
-| Frontend developer | ✅ UI review items R1–R10 merged: map colours from theme tokens + keyboard page picker, full ARIA tabs widget (arrow/Home/End keys), focusable scroll regions, loading/empty/error states, status announcements, new-tab hints; result styles use tokens only. axe: 0 violations of any level on every dashboard tab, Settings and New run, light and dark, 1400px and 390px |
-| QA engineer | End-to-end teardown fails on any recorded mutation or dangerous request; post-merge baseline; gap tests (exported suite on a production host, reload while waiting at review, Settings label changing a run's mode) |
-| Full-stack devs A and B, UI expert | Done for Phase 2 |
-
-Both follow-ups were paused by the account's 5-hour usage limit and resumed at 19:25 UTC
-with their saved work intact. Running five agents in parallel uses the limit quickly;
-pauses like this delay the work but lose nothing.
+Phase 2 was built by a five-role team in parallel git worktrees (brief:
+`docs/phase2/BRIEF.md`); the lead owned the contracts, reviewed and merged every branch, and
+ran all suites before each push. Work was paused twice by the account's 5-hour usage limit
+and resumed with nothing lost.
 
 ### Next up
 
-1. **Close Phase 2:** merge the follow-ups above, re-run all suites, then mark Phase 2 done.
-2. **Phase 3 (Report)**, same team model:
+1. **Phase 3 (Report)**, same team model:
    - **Dev A:** `ReportBuilder` → `report.json` (category scores, top issues, per-page index), rule catalog with plain-language text for the client edition.
    - **Dev B:** report API (`/api/runs/:id/report?format=&edition=`), PDF via Playwright `page.pdf()`, CSV exports, regenerate on retry.
    - **Frontend:** `/runs/:id/report` with edition switch, downloads, optional branding fields.
    - **UI expert:** report template and print styles (A4), both editions, accessible HTML export.
    - **QA:** report acceptance (numbers match action results, no secrets, both editions, multi-page PDF) and e2e downloads.
-3. **Carry-over items** (small, scheduled into Phase 3):
+2. **Carry-over items** (small, scheduled into Phase 3):
    - `test_result` run event in the contract (dev A emits it as an action event today).
    - Short per-rule titles from the backend for grouped findings (the UI derives "Broken", "Http error" from rule ids today).
    - Shared `ActionResultResponse<T>` type; backend header grades (`ok | missing | weak`) instead of the UI's guess; `finalUrl` on crawled pages so `links` can skip its HEAD probe.
-   - Replace the remaining `PLAN_V2 §…` references in code comments with `PLAN.md §…`.
    - Decisions for you: a light/dark theme toggle (today the theme follows the OS); upgrading `@anthropic-ai/sdk` (0.32) to get the server-side refusal fallback.
 
 ### Plan change log
@@ -82,7 +75,8 @@ pauses like this delay the work but lose nothing.
 | 2026-12-01 | Phase 1 done. Settings page moved from Phase 1 to Phase 2 (host labels only matter once interactive actions exist). |
 | 2026-12-01 | Phase 2 run as a five-role team in parallel worktrees. New shared contracts: step format, per-action result types, soft ordering (`runsAfter`), action availability (`isAvailable`). |
 | 2026-12-01 | Safety: the passive crawl no longer follows links matching the dangerous-action list (e.g. "Sign out"); found on the `/qa/` fixture during Phase 2. Form validation never lets deliberately invalid submissions through, even in full mode. |
-| 2026-12-01 | This file renamed from `PLAN_V2.md` to `PLAN.md`; the v1 plan moved to `docs/history/`. |
+| 2026-12-01 | This file renamed from `PLAN_V2.md` to `PLAN.md`; the v1 plan moved to `docs/history/`. All references in code and docs updated. |
+| 2026-12-01 | **Phase 2 done.** Follow-ups merged: UI review items R1–R10 (map follows the theme and has a keyboard page picker, full ARIA tabs, keyboard-scrollable tables, state and status announcements); QA's strict safety teardown (any data-changing or dangerous request fails the e2e run) and gap tests (exported suite against a production host blocks every mutation path; review gate survives reload and restart; a Settings label changes a run's mode end to end). |
 
 ---
 
@@ -679,7 +673,7 @@ features are built.
 - New run page, run dashboard, history. CLI `npm run map`.
 - ✅ *Exit:* URL in → live map → JSON/Mermaid/DOT out.
 
-**Phase 2: Starter tests** 🟡 merged; follow-ups in progress
+**Phase 2: Starter tests** ✅
 - Findings model + table, step format + interpreter + compiler (port v1 `testGenerator.ts`).
 - `smoke`, `links`, `form-validation`, `headers`.
 - Port `ai-plan` + `review` + `export-suite` + `run-suite` from v1.
@@ -855,7 +849,7 @@ number, cancel, delete and the three export formats.
   form validation.
 
 
-### Phase 2: Starter tests 🟡 (merged, follow-ups in progress)
+### Phase 2: Starter tests ✅
 
 Built by the five-role team (brief: `docs/phase2/BRIEF.md`). Contracts written first by
 the lead: `src/lib/steps/types.ts` (step format), `src/lib/actions/results.ts` (result data
@@ -898,5 +892,17 @@ external links refusing automated checks are "check manually"; exported tests ty
 dummy password (never user data); `/classic` now prefers Anthropic when both keys are set;
 ai-plan fails only if every page fails.
 
-**Follow-ups:** frontend UI review items R1–R10 ✅ merged (axe clean on every page and tab
-in both themes and widths). QA's strict teardown and gap tests: in progress.
+**Follow-ups (merged):**
+- **Frontend:** UI review items R1–R10 — map colours from theme tokens with a keyboard page
+  picker, complete ARIA tabs (arrow/Home/End), named focusable scroll regions, loading /
+  empty / error states, one polite status line for action and run changes, new-tab hints,
+  inline errors instead of `alert()`; result styles use tokens only. axe: 0 violations of
+  any level on every dashboard tab, Settings and New run, light and dark, 1400px and 390px.
+- **QA:** per-test and global e2e safety teardown (settings reset before each test; any
+  mutation or dangerous hit fails the test and the run unless a test opts into full mode);
+  gap tests for the exported suite on a production host (every mutation path aborted), the
+  review gate across reload and server restart, and a Settings host label changing a run's
+  mode through the UI; `docs/qa/BASELINE.md` and `TEST-PLAN.md` updated.
+
+**Final verification (2026-12-01):** type check and build clean; unit 130; acceptance 93
+passed + 1 skipped; e2e 14/14 with the safety teardown; axe clean everywhere.

@@ -1,4 +1,4 @@
-// The step format (PLAN_V2 §5.3): every generated test is data. The in-app interpreter runs
+// The step format (PLAN.md §5.3): every generated test is data. The in-app interpreter runs
 // it live (src/lib/steps/interpreter.ts) and the compiler turns the same steps into a
 // Playwright spec (src/lib/steps/compiler.ts), so what the app reports and what CI runs
 // never drift apart.

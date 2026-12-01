@@ -1,4 +1,4 @@
-// Step runtime: the single implementation of every step op (PLAN_V2 §5.3).
+// Step runtime: the single implementation of every step op (PLAN.md §5.3).
 //
 // This file is used in two places:
 //  1. in the app, by the step interpreter (src/lib/steps/interpreter.ts) and the smoke action;

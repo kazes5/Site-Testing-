@@ -1,4 +1,4 @@
-// Site graph model (PLAN_V2 §5): pages as nodes, actions as edges. Pure TypeScript with no
+// Site graph model (PLAN.md §5): pages as nodes, actions as edges. Pure TypeScript with no
 // Node imports, so the dashboard builds the same graph live in the browser from crawl
 // events that the server writes to graph.json at the end.
 import type { ExtractData, FormRecord, ActionElement, FieldRecord } from "../extract/types";

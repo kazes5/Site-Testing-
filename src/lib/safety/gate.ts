@@ -14,7 +14,7 @@ export interface SafetyGateInput {
 export type SafetyGateResult = { ok: true; decision: SafetyDecision } | { ok: false; errors: string[] };
 
 /**
- * Decides whether a run may start and in which mode (PLAN_V2 §6, §6.1):
+ * Decides whether a run may start and in which mode (PLAN.md §6, §6.1):
  * - every run needs the permission attestation;
  * - intrusive actions run only when explicitly asked for in this run: the intrusive opt-in
  *   plus the hostname typed to confirm — on any host, production included;

@@ -1,4 +1,4 @@
-// Step compiler (PLAN_V2 §5.3): turns GeneratedTest[] into a self-contained Playwright project
+// Step compiler (PLAN.md §5.3): turns GeneratedTest[] into a self-contained Playwright project
 // under <runDir>/suite/. Specs call the `se` fixture, which runs each step with the same
 // runtime the in-app interpreter uses, so results line up test for test.
 //
