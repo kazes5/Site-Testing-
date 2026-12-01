@@ -22,6 +22,12 @@ export interface CrawlOptions {
   seeds?: { url: string; foundVia: FoundVia }[];
   /** robots.txt check for discovered URLs (the seed itself is always crawled). */
   isAllowed?: (url: string) => boolean;
+  /**
+   * Dangerous-action check for discovered links (href + link text). Even a plain GET can
+   * log a session out or trigger an action ("Sign out" → /logout, "Delete" → /item/5/delete),
+   * so matching links are never followed; returns the matched rule, or null when safe.
+   */
+  isDangerous?: (url: string, label: string | null) => string | null;
   /** At most this many pages per URL template ("/product/:id"). Default 5. */
   maxPerTemplate?: number;
   /** Written into sitemap.json as-is (robots/sitemap summary from the discover action). */
@@ -128,20 +134,26 @@ async function extractElements(page: Page): Promise<ElementRecord[]> {
   }) as unknown as Promise<ElementRecord[]>;
 }
 
-async function extractLinks(page: Page): Promise<string[]> {
-  const hrefs: string[] = await page.evaluate(() =>
-    Array.from(document.querySelectorAll("a[href]")).map((a) => (a as HTMLAnchorElement).href)
+/** Same-document links as normalized URL → first link text seen for it. */
+async function extractLinks(page: Page): Promise<Map<string, string | null>> {
+  const anchors: [string, string | null][] = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("a[href]")).map((a) => {
+      const el = a as HTMLAnchorElement;
+      const text = (el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || "").replace(/\s+/g, " ").trim();
+      return [el.href, text ? text.slice(0, 120) : null] as [string, string | null];
+    })
   );
-  const out = new Set<string>();
-  for (const href of hrefs) {
+  const out = new Map<string, string | null>();
+  for (const [href, text] of anchors) {
     if (!href || /^(mailto|tel|javascript|data):/i.test(href)) continue;
     try {
-      out.add(normalize(href));
+      const url = normalize(href);
+      if (!out.has(url) || (!out.get(url) && text)) out.set(url, text);
     } catch {
       /* skip malformed */
     }
   }
-  return Array.from(out);
+  return out;
 }
 
 interface Known {
@@ -191,7 +203,7 @@ export async function crawlSite(opts: CrawlOptions, onEvent: (event: ExploreEven
 
   // Returns true if the URL was queued. Every URL is recorded once in `known`, so the same
   // link found again only adds a "found via" source.
-  const consider = (rawUrl: string, depth: number, via: FoundVia, from: string | null, isSeed = false): boolean => {
+  const consider = (rawUrl: string, depth: number, via: FoundVia, from: string | null, isSeed = false, label: string | null = null): boolean => {
     let url: string;
     try {
       url = normalize(rawUrl);
@@ -209,6 +221,8 @@ export async function crawlSite(opts: CrawlOptions, onEvent: (event: ExploreEven
       if (depth > maxDepth) return skip(url, "max-depth"), false;
       if (!matchesFilters(url, includePatterns, excludePatterns)) return skip(url, "filtered"), false;
       if (opts.isAllowed && !opts.isAllowed(url)) return skip(url, "robots"), false;
+      const danger = opts.isDangerous?.(url, label);
+      if (danger) return skip(url, "dangerous", danger), false;
     }
     const tpl = urlTemplate(url);
     const n = templateCounts.get(tpl) ?? 0;
@@ -259,7 +273,8 @@ export async function crawlSite(opts: CrawlOptions, onEvent: (event: ExploreEven
         await page.screenshot({ path: screenshotPath, fullPage: true });
 
         const elements = await extractElements(page);
-        const links = (await extractLinks(page)).filter((l) => isSameOrigin(l, origin));
+        const linkLabels = await extractLinks(page);
+        const links = Array.from(linkLabels.keys()).filter((l) => isSameOrigin(l, origin));
         const title = await page.title();
         for (const c of collectors) await c.afterLoad(page, pageCtx);
 
@@ -281,7 +296,7 @@ export async function crawlSite(opts: CrawlOptions, onEvent: (event: ExploreEven
         pages.push(record);
         onEvent({ type: "page_captured", page: record });
 
-        for (const link of links) consider(link, depth + 1, "link", id);
+        for (const link of links) consider(link, depth + 1, "link", id, false, linkLabels.get(link) ?? null);
         // Sitemap URLs are queued once the seed has resolved its final origin.
         if (!seedsQueued) {
           seedsQueued = true;

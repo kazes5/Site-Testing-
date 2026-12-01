@@ -24,7 +24,7 @@ export interface PageRecord {
   links: string[];
 }
 
-export type SkipReason = "robots" | "filtered" | "template-limit" | "max-depth" | "max-pages" | "error" | "off-origin";
+export type SkipReason = "robots" | "filtered" | "template-limit" | "max-depth" | "max-pages" | "error" | "off-origin" | "dangerous";
 
 export interface SkippedUrl {
   url: string;

@@ -133,6 +133,7 @@ const REASON_LABEL: Record<string, string> = {
   "max-pages": "Max pages reached",
   error: "Failed to load",
   "off-origin": "Other site",
+  dangerous: "Not followed: matches the dangerous-action list (e.g. sign out, delete)",
 };
 
 export function PagesTab({ graph, sitemap }: { graph: SiteGraph; sitemap: Sitemap | null }) {

@@ -119,6 +119,12 @@ export const discoverAction: ActionDefinition<DiscoverOptions, DiscoverResult> =
         signal: ctx.signal,
         seeds,
         isAllowed,
+        isDangerous: (url, label) => {
+          const verdict = ctx.guard.check({ href: url, label });
+          if (!verdict.dangerous) return null;
+          ctx.emit({ type: "action_skipped_dangerous", actionId: ctx.actionId, label, locator: url, matched: verdict.matched ?? "denylist" });
+          return verdict.matched ?? "denylist";
+        },
         maxPerTemplate: opts.maxPerTemplate,
         discovery,
       },
