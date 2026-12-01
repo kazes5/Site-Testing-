@@ -35,25 +35,36 @@ export class ActionRegistry {
    */
   resolve(selected: string[]): ResolvedActions {
     if (selected.length === 0) throw new ActionResolutionError("Select at least one action");
-    const order: ActionDefinition[] = [];
-    const state = new Map<string, "visiting" | "done">();
     const explicit = new Set(selected);
 
-    const visit = (id: string, trail: string[]) => {
+    // 1. Closure: the selection plus every hard prerequisite.
+    const included = new Set<string>();
+    const close = (id: string, trail: string[]) => {
       const def = this.defs.get(id);
       if (!def) {
         const via = trail.length ? ` (required by ${trail[trail.length - 1]})` : "";
         throw new ActionResolutionError(`Unknown action "${id}"${via}`);
       }
+      if (included.has(id)) return;
+      included.add(id);
+      for (const dep of def.dependsOn) close(dep, [...trail, id]);
+    };
+    for (const id of selected) close(id, []);
+
+    // 2. Topological order over hard deps plus soft (runsAfter) edges within the closure.
+    const order: ActionDefinition[] = [];
+    const state = new Map<string, "visiting" | "done">();
+    const visit = (id: string, trail: string[]) => {
+      const def = this.defs.get(id)!;
       const s = state.get(id);
       if (s === "done") return;
       if (s === "visiting") throw new ActionResolutionError(`Dependency cycle: ${[...trail, id].join(" → ")}`);
       state.set(id, "visiting");
       for (const dep of def.dependsOn) visit(dep, [...trail, id]);
+      for (const soft of def.runsAfter ?? []) if (included.has(soft)) visit(soft, [...trail, id]);
       state.set(id, "done");
       order.push(def);
     };
-
     for (const id of selected) visit(id, []);
 
     // A page collector piggybacks on exactly one foundation action's page visits.

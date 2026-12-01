@@ -54,3 +54,15 @@ describe("action registry", () => {
     expect(() => r.register({ ...def("b"), run: undefined })).toThrow(/must define run/);
   });
 });
+
+describe("soft ordering (runsAfter)", () => {
+  it("orders after selected actions without adding or requiring them", () => {
+    const r = registry(def("discover", [], "foundation"), def("smoke", ["discover"]), def("links", ["discover"]), {
+      ...def("export", ["discover"]),
+      runsAfter: ["smoke", "links"],
+    });
+    expect(r.resolve(["export", "smoke"]).order.map((d) => d.id)).toEqual(["discover", "smoke", "export"]);
+    expect(r.resolve(["export"]).order.map((d) => d.id)).toEqual(["discover", "export"]);
+    expect(r.resolve(["export", "links", "smoke"]).order.map((d) => d.id)).toEqual(["discover", "smoke", "links", "export"]);
+  });
+});

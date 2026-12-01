@@ -7,15 +7,21 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const actions = getRunManager()
     .actionRegistry.list()
-    .map(({ id, label, description, category, kind, risk, dependsOn, defaultOptions }) => ({
-      id,
-      label,
-      description,
-      category,
-      kind,
-      risk,
-      dependsOn,
-      defaultOptions,
-    }));
+    .map((def) => {
+      const availability = def.isAvailable?.() ?? { available: true };
+      return {
+        id: def.id,
+        label: def.label,
+        description: def.description,
+        category: def.category,
+        kind: def.kind,
+        risk: def.risk,
+        dependsOn: def.dependsOn,
+        runsAfter: def.runsAfter ?? [],
+        defaultOptions: def.defaultOptions,
+        available: availability.available,
+        unavailableReason: availability.reason ?? null,
+      };
+    });
   return NextResponse.json({ actions });
 }

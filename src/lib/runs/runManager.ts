@@ -146,6 +146,12 @@ export class RunManager {
       throw err;
     }
 
+    const unavailable = resolved.order
+      .map((d) => ({ d, a: d.isAvailable?.() ?? { available: true } }))
+      .filter((x) => !x.a.available)
+      .map((x) => `${x.d.label} is not available: ${x.a.reason ?? "unknown reason"}`);
+    if (unavailable.length) throw new RunRequestError(unavailable);
+
     const settings = loadSettings();
     const gate = evaluateRunSafety({
       url: req.url,

@@ -237,3 +237,13 @@ describe("RunManager", () => {
     expect(() => restarted.resume(runId)).toThrow(/cannot be resumed/);
   });
 });
+
+describe("RunManager availability", () => {
+  it("rejects actions that report themselves unavailable", () => {
+    useTempDataDir();
+    const r = testRegistry();
+    r.register({ ...base, id: "needs-key", label: "Needs key", kind: "site", dependsOn: [], run: async () => null, isAvailable: () => ({ available: false, reason: "ANTHROPIC_API_KEY is not set" }) });
+    const m = new RunManager({ registry: r });
+    expect(() => m.createRun(req(["needs-key"]))).toThrow(/Needs key is not available: ANTHROPIC_API_KEY is not set/);
+  });
+});

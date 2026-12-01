@@ -84,7 +84,18 @@ export interface ActionDefinition<Options = any, Result = any> {
   kind: "foundation" | "page-collector" | "site" | "gate";
   risk: RiskTier;
   dependsOn: string[];
+  /**
+   * Soft ordering: if any of these are part of the same run, this action runs after them,
+   * but they are neither added automatically nor required to succeed (e.g. export-suite
+   * runs after whichever test actions were selected).
+   */
+  runsAfter?: string[];
   defaultOptions: Options;
+  /**
+   * Whether the action can run in this environment (e.g. ai-plan needs an API key). The
+   * picker greys out unavailable actions and shows the reason; createRun rejects them.
+   */
+  isAvailable?(): { available: boolean; reason?: string };
   /** Validate/normalise user-supplied options; throw to reject. Defaults to a shallow merge. */
   parseOptions?(raw: unknown): Options;
   /** page-collector actions only. */
