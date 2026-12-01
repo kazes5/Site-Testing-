@@ -1,4 +1,46 @@
-# Pre-merge baseline (QA)
+# QA baselines
+
+## Post-merge (current) — 2026-12-01, `site-testing-main` d38cbde + QA follow-up commits
+
+Everything is merged (dev A, dev B, frontend, UI expert, QA; the crawler skips dangerous links;
+distinctive length fillers). All suites are green.
+
+| Suite | Command | Result | Wall time |
+|---|---|---|---|
+| Type check | `npx tsc --noEmit` | clean | about 30 s |
+| Unit | `npx vitest run` | **130 / 130 passed** (25 files) | 115 s |
+| Acceptance | `npm run test:acceptance` | **93 passed, 1 skipped** (94 tests, 10 files) | 165 s |
+| E2E | `npm run test:e2e` | **14 / 14 passed**; global safety teardown clean | 240 s (about 100 s `next build` + 4.0 min tests) |
+
+- **The skipped test** is `safetyGate › intrusive actions …`, skipped by design: no intrusive
+  action exists in Phase 2.
+- **New since the merge:**
+  - **Acceptance** (+4):
+    - `suite › exported suite on a production host › its request guard aborts every mutating request, whatever the test does`
+    - `reviewGate › review gate across reload and restart › replays the gate, resumes after a restart and completes on approval`
+    - `formValidation › demo host with default options` (2 tests: full mode, zero mutations, invalid submits blocked)
+  - **E2E** (+1): `hostLabel.spec.ts`
+    - demo label set in `/settings` → New run → full mode with **zero** mutations under default options;
+    - a `validSubmit: true` run reaches the fixture;
+    - after the label is cleared, the next run is read-only.
+- **E2E fixture safety:**
+  - every test starts with default settings, and fails if the fixture recorded a mutation or a
+    dangerous hit during it, unless the test opted in with `fullModeOnFixture`;
+  - the global teardown fails the run if any is left over;
+  - verified with a throwaway spec: one stray `POST /qa/signup` failed both the test and the
+    teardown (`[e2e safety] mutating requests reached the fixture: POST /qa/signup`).
+- **Port clash:** another worktree was running this same E2E config on port 3203 at the same time.
+  The measured run used `SE_E2E_PORT=3213` (supported by `playwright.e2e.config.ts`). Two E2E runs
+  can't share a port, so use the override when running in parallel.
+- **Resolved since the pre-merge baseline:**
+  - FINDING 1: the crawl now skips "Sign out" with reason `"dangerous"`; `dangerousHits` is `[]` everywhere.
+  - FINDING 2: the axe colour-contrast issue on `/` is fixed.
+  - The password-leak false positive was in the fixture data, not the code (`"aaaaaaa"` matched
+    inside the Nickname too-long value); fixed with the per-field `qa…` length filler.
+
+---
+
+## Pre-merge (historical)
 
 Recorded on 2026-12-01 on branch `worktree-agent-abc1c15c6dc702a23`, based on `e1bce13`
 ("Phase 2 setup"). No Phase 2 feature branch was merged yet, so `smoke`, `links`,

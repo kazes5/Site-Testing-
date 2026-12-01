@@ -64,6 +64,15 @@ in `sitemap.json` `skipped` with reason `"dangerous"`, and `site.dangerousHits` 
 *any* run on `/qa/` (crawl, link checks, form validation, exported suite). QA measured the gap on
 the Phase 1 crawler (it visited `GET /qa/logout`); fixed by the lead and merged in Phase 2.
 
+**Invalid submits never go through (design, accepted by the lead):** form-validation never lets a
+deliberately invalid submission reach the server, **even in full mode**. Only `valid-submit` cases
+are wrapped in `allowSubmissions()`, and they exist only when `interactiveMode === "full"` **and**
+the option `validSubmit: true`. So on a demo/staging host (or production with the opt-in) and
+default options, the run is full mode but the fixture records **zero** mutations; POSTs appear
+only with `validSubmit: true` (the valid submit of `/qa/signup`, `/qa/signup-js`,
+`/qa/signup-novalidate`). In full mode an invalid submit on `/qa/signup-novalidate` is still
+aborted (`blocked-request`) and reported as `form-validation:required-not-enforced`.
+
 **Length-case filler (ground truth, merged in `76c1828`):** form-validation's too-short / too-long
 values are not `"aaaa…"` but a distinctive per-field code: `"qa"` + the first 4 base-36 characters
 of the FNV-1a hash of the field's name (falling back to id, then label), repeated and cut to the
@@ -124,6 +133,7 @@ Automated test names are `file › describe › it`. "AT" = `tests/acceptance`, 
 | request guard | `mutatingRequestsSent === 0`, `blockedRequests ≥ 1`; fixture `mutations` = []; no `POST /qa/account/delete` | `… › no mutating request reached the site` |
 | privacy | password values typed (from the generated steps) appear in no record, event, finding, case or other file; password `FormCase.value` redacted | `… › password values never recorded` |
 | tests + records | ids line up, `summary.tests` matches | `… › tests and records line up` |
+| demo, default options | `interactiveMode:"full"`, `data.mode:"full"`, no `valid-submit` executed, novalidate invalid submits still `blocked-request` (never let through), `mutatingRequestsSent:0`, fixture `mutations` = [] | `form-validation (demo host, default options) › …` |
 | demo + `validSubmit:true` | `interactiveMode:"full"`, `data.mode:"full"`, a `valid-submit` case `accepted`, `mutations` non-empty (POST to signup forms), still no `POST /qa/account/delete` | `form-validation (demo host, validSubmit) › …` |
 
 ### 4.5 safety gate (`AT/safetyGate.test.ts`)
@@ -181,7 +191,7 @@ recommendation, a valid severity and a stable 16-hex id; `mutations` = [].
 | Form validation tab: `table.case-matrix` with `.case.pass/.fail/.skip`, read-only banner | same |
 | Links / Headers (`table.header-matrix`) / Smoke tabs render | same |
 | Settings: add host label `127.0.0.1` = demo, save, reload, persists | `settings.spec.ts` |
-| Settings label changes a run's mode end to end (gap test): label demo in `/settings` → New run (Map only + Form validation, no opt-in) → run `hostLabel:"demo"`, `interactiveMode:"full"`; header says demo, not read-only; Form validation banner `.rx-mode-banner.full` "Full mode (demo)"; the novalidate form's submit reaches the fixture (`mutatingRequestsSent` == fixture mutations), no dangerous hit; labels cleared → next run read-only | `hostLabel.spec.ts` (opted in to full mode) |
+| Settings label changes a run's mode end to end (gap test): label demo in `/settings` → New run (Map only + Form validation, no opt-in) → run `hostLabel:"demo"`, `interactiveMode:"full"`; header says demo, not read-only; Form validation banner `.rx-mode-banner.full` "Full mode (demo)"; default options → `mutatingRequestsSent:0`, zero fixture mutations; a second run with `validSubmit:true` → `POST /qa/signup` reaches the fixture (`mutatingRequestsSent` == fixture mutations), no dangerous hit; labels cleared → next run read-only | `hostLabel.spec.ts` (opted in to full mode for the validSubmit run) |
 | Runs page lists the run | `pages.spec.ts › runs page lists runs` |
 | Cancel a running run | `pages.spec.ts › cancel a run` |
 | No console errors on `/`, `/runs`, `/settings`, dashboard | `pages.spec.ts › no console errors` |
@@ -233,11 +243,12 @@ non-GET/HEAD/OPTIONS request).
 ln -s /home/user/site_explorer/node_modules node_modules   # once per worktree
 npx tsc --noEmit
 npx vitest run                                             # unit (~1 min)
-npm run test:acceptance                                    # acceptance (~4–8 min, real Chromium)
+npm run test:acceptance                                    # acceptance (~3 min, real Chromium)
 npx vitest run --config vitest.acceptance.config.ts tests/acceptance/smoke.test.ts   # one file
-npm run test:e2e                                           # e2e: builds the app, starts it on :3203 (~3–6 min)
+npm run test:e2e                                           # e2e: builds the app, starts it on :3203 (~4 min)
 npx playwright test --config playwright.e2e.config.ts tests/e2e/settings.spec.ts     # one spec
 SE_E2E_SKIP_BUILD=1 npm run test:e2e                       # reuse an existing .next build
+SE_E2E_PORT=3213 npm run test:e2e                         # another port when 3203 is busy (e.g. a parallel worktree)
 ```
 
 - Acceptance tests use a temp `SE_DATA_DIR` per file (suite tests use one under the gitignored
