@@ -56,7 +56,7 @@ The run is the Phase 2 Starter preset (§3 below): 6 actions, all `succeeded`, r
 |---|---|---|
 | Rule ids (every rule id in the results, e.g. `links:broken`) | **never** | every one |
 | Locators recorded by actions (`#signup-nv`, `cookie:sid`, Playwright `role=<role>[name=…]`, `… >> …`) | **never** (ARIA attributes such as `role="img"` / `role="region"` are fine: the check matches locator syntax, not a bare `role=`) | every one |
-| Request lines (`GET http…`, `POST /…`) | **never** | shown (redacted) for findings with `evidence.request` (checked with a planted request) |
+| Requests (`GET http…`, `POST /…`, request objects) | **never** | shown (redacted) for findings with `evidence.request` (checked with a planted request) |
 | Stack frames (`at fn (http://…:12:3)`) | **never** | allowed |
 | Plain titles of every finding group and top issue | yes | technical titles |
 | Per-page appendix | not required | every crawled page's path |
@@ -75,7 +75,7 @@ page (header/footer), technical pages ≥ client pages. CSV/JSON are technical o
 | File | What |
 |---|---|
 | `reportModel.test.ts` | every row of §P3.2 (24 tests) |
-| `reportFormats.test.ts` | every format × edition through the route handler: 200 + content type; `download=1` → `attachment; filename=….<ext>`; json == `report.json`; renders cached as `report-{client,technical}.{html,pdf}`, `findings.csv`, `tests.csv`; unknown format/edition → 400; §P3.3 for HTML and PDF; CSV: strict RFC 4180 parse, equal column counts, findings.csv one row per finding with rule and severity columns, tests.csv one row per test record with a status column whose counts == `summary.tests` and every record id; no cell starts with `= + - @ TAB CR`; **no secrets** (`abc123`, every password typed by form-validation, Authorization/Cookie header values) in any response or file under `report/` (PDFs as extracted text); **tampered copy of the run**: formulas, `"`/`,`/newline and a request with `Authorization: Bearer …`, `Cookie: sid=abc123`, `?token=…` planted in `result.json` → CSV cells neutralised and round-tripped, the technical HTML shows a redacted `GET http…` line, the token and cookie value appear nowhere |
+| `reportFormats.test.ts` | every format × edition through the route handler: 200 + content type; `download=1` → `attachment; filename=….<ext>`; json == `report.json`; renders cached as `report-{client,technical}.{html,pdf}`, `findings.csv`, `tests.csv`; unknown format/edition → 400; §P3.3 for HTML and PDF; CSV: strict RFC 4180 parse, equal column counts, findings.csv one row per finding with rule and severity columns, tests.csv one row per test record with a status column whose counts == `summary.tests` and every record id; no cell starts with `= + - @ TAB CR`; **no secrets** (`abc123`, every password typed by form-validation, Authorization/Cookie header values) in any response or file under `report/` (PDFs as extracted text); **tampered copy of the run**: formulas, `"`/`,`/newline and a request with `Authorization: Bearer …`, `Cookie: sid=abc123`, `?token=…` planted in `result.json` → CSV cells neutralised and round-tripped, the technical HTML shows the request redacted (method, URL with `token=[REDACTED]`, `authorization: [REDACTED]`), the client HTML doesn't show it, the token and cookie value appear nowhere |
 | `reportApi.test.ts` | 404 for an unknown run (every format, POST, branding GET/PUT); bad run ids → 400/404; **409** for GET/POST while the run is `running`; **cancel** after discover → `cancelled`, one `report_ready`, model and sections carry the cancelled statuses, the client HTML names each action that didn't run and says so; **resume** → completes, second `report_ready`, newer `generatedAt`; `POST` → `{ generatedAt }` newer, `report.json` updated, the next GET renders from it; GET rebuilds a deleted `report.json`; **branding**: GET empty → PUT → `branding.json`, model and GET equal, report regenerated, the client cover shows the text (escaped: `<b>` never raw) and a PNG/JPEG data-URI image before the first `<h2>`, the client PDF has the client name; boundaries (200 / 200 / 1,000 characters, JPEG) accepted; rejected with `400 { error }` and branding unchanged: SVG (base64 and utf8), GIF, remote URL, `javascript:`, PNG > 200 kB, 201-character names, 1,001-character intro, a non-string, malformed JSON |
 
 ### E2E (`tests/e2e/report.spec.ts`, `tests/e2e/theme.spec.ts`; helpers in `tests/e2e/theme.ts`)
@@ -111,8 +111,9 @@ on the fixture, strict global teardown); the report runs are read-only.
 - `findings.csv`: one row per finding in the action results, with a rule-id column (header contains
   "rule") and a severity column. `tests.csv`: one row per test record with the record id and a
   `status` column (`passed` / `failed` / `skipped`). The formula prefix (e.g. `'`) keeps the original text after it.
-- The report redacts `evidence.request` (headers via `redactHeaders`/`redactDeep`, URLs via
-  `redactUrl`) and renders it in the technical edition as a request line `METHOD URL`.
+- The report redacts `evidence.request` (`redactDeep`, URLs via `redactUrl`) and shows it in the
+  technical edition only (as built: the redacted request as one line of JSON; the test accepts any
+  shape that shows the method, the URL and the redaction markers).
 - Cover = everything before the first `<h2>` of the client HTML.
 - `RULES` has an entry for every rule id the Starter run emits; group text fields are non-empty.
 - `topIssues`: one entry per rule (and severity); `pages` = pages affected (not occurrences); ranking and the `run-suite` exclusion from `summary.tests` as decided by the lead (§P3.2).

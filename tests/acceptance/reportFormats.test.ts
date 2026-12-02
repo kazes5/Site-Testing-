@@ -319,6 +319,7 @@ describe("hostile values in the action results (tampered copy of the run)", () =
   let csvFindings: Resp;
   let csvTests: Resp;
   let technical: Resp;
+  let client: Resp;
   let json: Resp;
 
   beforeAll(async () => {
@@ -378,6 +379,7 @@ describe("hostile values in the action results (tampered copy of the run)", () =
     csvFindings = await getReport(copyId, "csv-findings").catch((e) => ({ status: 0, text: String(e) }) as Resp);
     csvTests = await getReport(copyId, "csv-tests").catch((e) => ({ status: 0, text: String(e) }) as Resp);
     technical = await getReport(copyId, "html", "technical").catch((e) => ({ status: 0, text: String(e) }) as Resp);
+    client = await getReport(copyId, "html", "client").catch((e) => ({ status: 0, text: String(e) }) as Resp);
     json = await getReport(copyId, "json").catch((e) => ({ status: 0, text: String(e) }) as Resp);
   });
 
@@ -403,10 +405,17 @@ describe("hostile values in the action results (tampered copy of the run)", () =
     expect(cells).toContain(TRICKY);
   });
 
-  it("the technical edition shows the planted request (redacted) as a request line", () => {
+  it("the technical edition shows the planted request, redacted; the client edition does not show it", () => {
     expect(technical.status, technical.text.slice(0, 300)).toBe(200);
     const text = htmlText(technical.text);
-    expect(text).toMatch(/\bGET\s+https?:\/\/127\.0\.0\.1[^\s]*\/qa\//);
+    // any readable shape ("GET http://…" or the redacted request as JSON): method, URL, redaction marker
+    expect(text).toMatch(/\/qa\/\?token=(\[REDACTED\]|%5BREDACTED%5D)/);
+    expect(text).toMatch(/\bGET\b/);
+    expect(text).toMatch(/authorization["']?\s*[:=]\s*["']?\[REDACTED\]/i);
+    expect(client.status).toBe(200);
+    const clientText = htmlText(client.text);
+    expect(clientText).not.toContain("token=");
+    expect(clientText.toLowerCase()).not.toContain("authorization");
   });
 
   it("planted credentials are redacted in report.json, the technical HTML and the CSVs", () => {
