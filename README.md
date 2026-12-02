@@ -78,6 +78,20 @@ npm run dev       # terminal 2: the app on http://localhost:3000
 
 The AI test plan (preset "Test generation") needs `ANTHROPIC_API_KEY` in `.env.local`.
 
+## Where things are
+
+| Folder | What's in it |
+|---|---|
+| `PLAN.md` | The plan and current status (start here) |
+| `src/app/` | Pages (New run, dashboard, report, Settings) and API routes (`src/app/api/`) |
+| `src/components/` | UI pieces: result views, map, report page, settings |
+| `src/lib/actions/builtin/` | One file per action (discover, smoke, links, form-validation, flows, fuzz, …) |
+| `src/lib/runs/` | Run engine: queue, events, run storage |
+| `src/lib/safety/` | Permission gate, dangerous-action list, request blocking, redaction |
+| `src/lib/report/` | Report model, template, PDF / HTML / CSV renderers |
+| `tests/` | Unit, acceptance and e2e tests; the built-in test site is `tests/fixtures/site.ts` |
+| `docs/` | Team briefs, UI guidelines, QA test plan |
+
 ## Command line
 
 ```bash

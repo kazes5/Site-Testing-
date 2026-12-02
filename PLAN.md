@@ -45,6 +45,14 @@
 
 Nothing — Phase 4 closed on 2026-12-02. Phase 5 starts when you give the go-ahead (MVP level).
 
+### Try it yourself
+
+The README has a step-by-step guide ("Try it yourself"): run `npm run fixture` (the built-in
+test site on http://127.0.0.1:4400/) and `npm run dev` (the app on http://localhost:3000),
+then map a site, run Starter tests, open the report, and try logged-in flows with a login
+session. To browse the code: clone https://github.com/kazes5/Site-Testing-.git and open the
+folder in VS Code; the "Where things are" table in the README maps the folders.
+
 ### Next up
 
 1. **Phase 5 (Non-functional)** at MVP level: `a11y` (axe per page + a simple keyboard pass), `performance` (in-crawl timings and Core Web Vitals; Lighthouse for a few pages), `responsive` (phone / tablet / desktop in Chromium, optionally Firefox and WebKit), `visual` (compare screenshots with a baseline run). Two developers + lead.
@@ -65,6 +73,7 @@ Nothing — Phase 4 closed on 2026-12-02. Phase 5 starts when you give the go-ah
 | 2026-12-01 | Phase 2 run as a five-role team in parallel worktrees. New shared contracts: step format, per-action result types, soft ordering (`runsAfter`), action availability (`isAvailable`). |
 | 2026-12-01 | Safety: the passive crawl no longer follows links matching the dangerous-action list (e.g. "Sign out"); found on the `/qa/` fixture during Phase 2. Form validation never lets deliberately invalid submissions through, even in full mode. |
 | 2026-12-01 | This file renamed from `PLAN_V2.md` to `PLAN.md`; the v1 plan moved to `docs/history/`. All references in code and docs updated. |
+| 2026-12-02 | **Hands-on testing made easy:** `npm run fixture` starts the built-in test site on port 4400 and prints the start URLs; the README has a "Try it yourself" guide covering every feature built so far. |
 | 2026-12-02 | **Phase 4 done (MVP).** Login sessions (import, or record in a visible browser) used by every browser of a run; flow explorer (clicks, dialogs, UI states, network calls; dangerous actions skipped; read-only on production) merged into the map; flow tests (auto-derived and saved paths), negative paths (back, reload, double click, expired session), fuzzing (GET forms; POST only in full mode). Verified: unit 264, acceptance 181 + 1 skipped, e2e 23/23, plus a real logged-in run on the fixture app. |
 | 2026-12-02 | **Phase 4 started** at MVP level with two developers; contracts and the `/qa/app/` fixture app committed. |
 | 2026-12-02 | **Phase 3 done.** Reports in two editions (client, technical) and five formats (in-app, HTML, PDF, JSON, CSV) built automatically after every run; branding; theme toggle; carry-overs done (header grades, rule-catalog titles, shared result type, `finalUrl`, `test_result` event). Verified once at MVP level: unit 232, acceptance 181 + 1 skipped, e2e 23/23. |
