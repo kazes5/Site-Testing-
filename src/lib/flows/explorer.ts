@@ -308,7 +308,7 @@ export async function explore(input: ExploreInput): Promise<ExploreResult> {
           if (form) {
             const values = caseValues(form, validCase(form), input.runId);
             const filled = await fillFields(page, form, values);
-            input_ = Object.fromEntries(filled.filter((f) => f.op !== "none").map((f) => [f.field.name ?? f.locator, displayValue(f.field, f.value || "checked")]));
+            input_ = Object.fromEntries(filled.filter((f) => f.op !== "none").map((f) => [f.locator, displayValue(f.field, f.value || "checked")]));
             await input.requestGuard.allowSubmissions(async () => {
               await page.locator(c.locator).first().click({ timeout: 4000 });
               await settle(page);

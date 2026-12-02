@@ -30,9 +30,9 @@ export function skippedRecord(test: GeneratedTest, reason: string): TestRecord {
 }
 
 function hostsOf(ctx: { url: string; runDir: string }): string[] {
-  const hosts = [new URL(ctx.url).host];
+  const hosts = [new URL(ctx.url).hostname, new URL(ctx.url).host];
   const origin = readSitemap(ctx.runDir)?.origin;
-  if (origin) hosts.push(new URL(origin).host);
+  if (origin) hosts.push(new URL(origin).hostname, new URL(origin).host);
   return Array.from(new Set(hosts));
 }
 
@@ -58,7 +58,18 @@ export const flowTestsAction: ActionDefinition<FlowTestsOptions, FlowTestsData> 
     if (!flowsData) throw new Error("flows results not found: the flows action must run first");
     const mode = ctx.safety.interactiveMode;
     const auto = deriveFlows(flowsData).map((d) => d.flow);
-    const saved: SavedFlow[] = opts.includeSaved ? hostsOf(ctx).flatMap((h) => listFlows(h)) : [];
+    // Saved flows are keyed by hostname (no port, as run.safety.host); only those starting on this run's host:port are replayed.
+    const hosts = hostsOf(ctx);
+    const seen = new Set<string>();
+    const saved: SavedFlow[] = (opts.includeSaved ? hosts.flatMap((h) => listFlows(h)) : []).filter((f) => {
+      if (seen.has(f.id)) return false;
+      seen.add(f.id);
+      try {
+        return hosts.includes(new URL(f.startUrl).host);
+      } catch {
+        return false;
+      }
+    });
     let flows = [...saved, ...auto];
     if (flows.length > opts.maxFlows) {
       ctx.log("warn", `${flows.length - opts.maxFlows} flow(s) not run (option maxFlows = ${opts.maxFlows})`);

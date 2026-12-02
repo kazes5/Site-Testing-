@@ -19,7 +19,7 @@ describe("flow-tests with saved flows", () => {
   beforeAll(async () => {
     site = await startFixtureSite();
     useTempDataDir();
-    const host = new URL(site.url).host;
+    const host = new URL(site.url).hostname; // as the map saves it (run.safety.host, no port)
     const search = `${site.url}qa/app/search`;
     saveFlow({ name: "search works", host, startUrl: search, steps: [{ op: "goto", url: search }, { op: "expectVisible", locator: 'role=button[name="Search"]' }] });
     saveFlow({
