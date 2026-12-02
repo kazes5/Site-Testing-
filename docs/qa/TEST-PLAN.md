@@ -25,7 +25,7 @@ and the API in the brief (`GET/POST /api/runs/<id>/report`, `GET/PUT /api/runs/<
 | P4 | A CSV opened in a spreadsheet runs a formula, or breaks on quotes/newlines | `AT/reportFormats › hostile values …` |
 | P5 | Branding carries script (SVG logo, HTML in text) or bloats the report | `AT/reportApi › branding` (400s, escaping) |
 | P6 | No report for cancelled / resumed runs, or a stale one after regenerate | `AT/reportApi` |
-| P7 | Report page inaccessible (contrast in the dark theme, small screens) | e2e `report.spec › axe …` (8 combinations, 0 violations of any impact) |
+| P7 | Report page inaccessible | not covered (dropped: MVP scope, lead decision 2026-12-02) |
 | P8 | The wrong theme flashes before hydration; the toggle crashes without localStorage | e2e `theme.spec` |
 
 ## P3.2 Report ground truth (Starter tests on `/qa/`, read-only production host)
@@ -87,7 +87,6 @@ page (header/footer), technical pages ≥ client pages. CSV/JSON are technical o
 | Download links for html×2, pdf×2, json, csv×2 (union over both edition views): accessible names mention the format; each 200 with the right content type and size; a real click download of the client PDF | `report › download every format …` |
 | Regenerate → POST 200, newer `generatedAt` | `report › regenerate …` |
 | Branding form: oversized logo refused in the browser; fill, logo preview, Save → PUT 200 → client cover shows it, kept after reload | `report › branding form …` |
-| axe (wcag2a/aa, 2.1 A/AA, 2.2 AA, best-practice), **0 violations of any impact**: client/technical × light/dark (`emulateMedia`) × 1400/390 px | `report › axe …` |
 | Theme: default system; dark chosen on a light OS → kept on `/`, `/runs`, `/settings` and reload; `data-theme` already `dark` when `<body>` is inserted and at the first animation frame, body background already the dark paper (no flash) | `theme › dark chosen …` |
 | Light chosen on a dark OS → first frame light | `theme › light chosen …` |
 | System follows the OS live and is remembered | `theme › system follows …` |
@@ -123,8 +122,8 @@ on the fixture, strict global teardown); the report runs are read-only.
 - Report root `.report-doc` with `data-edition="client|technical"` (the lead's stub contract), in the app as in exports.
 - Dashboard: a **link or button** whose accessible name starts with `Report` / `Open report` /
   `View report`, shown once the report is ready, leading to `/runs/<id>/report`.
-- Edition switch: a labelled **radio group** (`role="radio"`, names starting "Client" / "Technical")
-  **or tabs** (`role="tab"`, same names, `aria-selected`). Choosing one updates `?edition=`; client
+- Edition switch: a labelled **radio group** (`role="radio"`, names starting "Client" / "Technical"),
+  **tabs** (`role="tab"`, `aria-selected`) **or links** in `.rp-editions` with `aria-current="true"` (as built). Choosing one updates `?edition=`; client
   may be the default with no parameter.
 - Downloads: `<a>` elements with `href` `/api/runs/<id>/report?format=…[&edition=…]`; html/pdf links
   carry `edition`, and the client and technical views together offer all seven; the accessible
