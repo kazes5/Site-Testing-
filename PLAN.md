@@ -106,6 +106,7 @@ locators or secrets in the client edition. **Waiting for:** QA's acceptance and 
 | 2026-12-01 | Phase 2 run as a five-role team in parallel worktrees. New shared contracts: step format, per-action result types, soft ordering (`runsAfter`), action availability (`isAvailable`). |
 | 2026-12-01 | Safety: the passive crawl no longer follows links matching the dangerous-action list (e.g. "Sign out"); found on the `/qa/` fixture during Phase 2. Form validation never lets deliberately invalid submissions through, even in full mode. |
 | 2026-12-01 | This file renamed from `PLAN_V2.md` to `PLAN.md`; the v1 plan moved to `docs/history/`. All references in code and docs updated. |
+| 2026-12-02 | **MVP level from now on (your decision):** it's an internal tool, so less testing effort. QA's Phase 3 work was wrapped up with what was already written; from Phase 4 on the team is smaller and testing follows the MVP policy (§14). Safety stays strictly tested. |
 | 2026-12-01 | **Phase 3 started.** Defaults taken on the open questions: a system/light/dark theme toggle is built in Phase 3; the Anthropic SDK upgrade is deferred. Report contracts committed; reports are built automatically when a run finishes; branding logos limited to PNG/JPEG (SVG can carry script). |
 | 2026-12-01 | **Phase 2 done.** Follow-ups merged: UI review items R1–R10 (map follows the theme and has a keyboard page picker, full ARIA tabs, keyboard-scrollable tables, state and status announcements); QA's strict safety teardown (any data-changing or dangerous request fails the e2e run) and gap tests (exported suite against a production host blocks every mutation path; review gate survives reload and restart; a Settings label changes a run's mode end to end). |
 
@@ -685,12 +686,17 @@ config constant with an env override (`ANTHROPIC_MODEL`).
 
 This follows the recommended order: cheap tests first (smoke, links, form validation), then flows, a11y and security. Each phase ends in a working app you can demo.
 
-**How phases are built (from Phase 2 on):** a team of five roles (two full-stack
+**How phases are built (Phases 2–3):** a team of five roles (two full-stack
 developers, a frontend developer, a UI expert, a QA engineer) works in parallel, each in
 its own git worktree with clear file ownership. The lead writes the shared contracts and a
 brief first, reviews and merges every branch, and runs the unit, acceptance and end-to-end
 suites before pushing. QA writes the acceptance and e2e tests from the contracts while the
 features are built.
+
+**From Phase 4 on (MVP level, internal tool):** a smaller team, normally two developers
+(backend and frontend), with the lead reviewing, merging and running the suites. There's no
+standing UI-expert or QA role; a short, focused review is added only where a feature needs
+it (e.g. safety). Testing follows the MVP policy in §14.
 
 **Phase 0: Foundation** ✅
 - RunManager, EventLog (ndjson + replay), `run.json`, action registry + DAG, per-run dirs, files route.
@@ -745,6 +751,17 @@ CLI. Multi-user hosting is out of scope (decided: local single-user tool).
 ---
 
 ## 14. Testing strategy
+
+> **MVP testing policy (decided 2026-12-02):** Site Explorer is an internal tool, so it is
+> built and tested at MVP level. From Phase 4 on:
+> - each feature gets a few focused unit tests plus one smoke test of its main flow on the fixture site;
+> - no exhaustive matrices (axe across every edition, theme and width; every edge case);
+> - one quick run of the existing suites before each merge to `main`;
+> - **safety stays strictly tested:** dangerous actions are never triggered, there are no
+>   mutations on production hosts, and secrets never appear in outputs.
+>
+> The suites built in Phases 2–3 stay and keep running; they just don't grow at the same
+> rate. The plan below is the original, fuller strategy, kept for reference.
 
 - **Fixture app** (`tests/fixtures/app/`): a small Express app with *known* ground truth:
   - sitemap.xml/robots.txt (including a sitemap-only page)

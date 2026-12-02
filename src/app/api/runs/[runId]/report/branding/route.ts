@@ -25,11 +25,14 @@ function findRun(runId: string): RunState | NextResponse {
   return state;
 }
 
-/** { branding: ReportBranding | null } */
+/**
+ * The saved ReportBranding object itself; {} when none is saved (200, so "no branding" is
+ * never confused with the 404 for an unknown run).
+ */
 export async function GET(_req: NextRequest, { params }: Ctx) {
   const state = findRun(params.runId);
   if (state instanceof NextResponse) return state;
-  return NextResponse.json({ branding: readBranding(runDir(params.runId)) });
+  return NextResponse.json(readBranding(runDir(params.runId)) ?? {});
 }
 
 /**
