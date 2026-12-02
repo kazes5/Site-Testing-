@@ -363,6 +363,14 @@ main:focus { outline: none; }
 }
 .topnav nav a:hover { color: var(--ink); text-decoration: underline; }
 .topnav nav a[aria-current] { color: var(--ink); font-weight: var(--weight-semibold); border-bottom-color: var(--ink); }
+.topnav nav { margin-left: auto; }
+/* Theme toggle (src/app/theme-toggle.tsx): labelled native select, last item in the top bar. */
+.theme-toggle { display: inline-flex; align-items: center; gap: var(--space-1_5); font-size: var(--text-sm); color: var(--ink-dim); }
+.theme-toggle select {
+  min-height: var(--target-min); padding: var(--space-0_5) var(--space-1_5);
+  font-size: var(--text-sm); color: var(--ink); background: var(--surface);
+  border: var(--border-width) solid var(--line-strong); border-radius: var(--radius);
+}
 
 .masthead {
   display: flex;
