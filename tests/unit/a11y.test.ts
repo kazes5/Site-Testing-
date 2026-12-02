@@ -61,3 +61,43 @@ describe("a11y collector", () => {
     }
   });
 });
+
+describe("keyboard pass in a real page", () => {
+  async function kb(html: string) {
+    const browser = await chromium.launch();
+    try {
+      const page = await (await browser.newContext()).newPage();
+      await page.setContent(html);
+      const ctx = fakeCollectorCtx();
+      const c = a11yAction.collector!(ctx, a11yAction.defaultOptions);
+      await c.afterLoad(page, { url: "http://127.0.0.1/kb", depth: 0, pageId: "kb" });
+      return ((await c.finalize()) as A11yData).pages[0].keyboard!;
+    } finally {
+      await browser.close();
+    }
+  }
+
+  it("a radio group is one tab stop: its other options are not 'unreachable'", async () => {
+    const k = await kb(`<main><h1>Shipping</h1><fieldset><legend>Speed</legend>
+      <label><input type="radio" name="ship" value="a" checked> Standard</label>
+      <label><input type="radio" name="ship" value="b"> Express</label>
+      <label><input type="radio" name="ship" value="c"> Overnight</label></fieldset>
+      <button>Continue</button></main>`);
+    expect(k.unreachable).toEqual([]);
+  });
+
+  it("tab stops inside an iframe do not use up the budget for elements after it", async () => {
+    const inner = Array.from({ length: 15 }, (_, i) => `<button>b${i}</button>`).join("");
+    const k = await kb(`<main><a href="#a">first</a><iframe title="widget" srcdoc="${inner}"></iframe><a href="#b" id="after">after</a></main>`);
+    expect(k.unreachable).toEqual([]);
+  });
+});
+
+describe("collector order", () => {
+  it("a11y (presses Tab) runs after the measuring collectors performance and visual", async () => {
+    const { createRegistry } = await import("@/lib/runs");
+    const order = createRegistry().resolve(["a11y", "visual", "performance"]).order.map((d) => d.id);
+    expect(order.indexOf("a11y")).toBeGreaterThan(order.indexOf("performance"));
+    expect(order.indexOf("a11y")).toBeGreaterThan(order.indexOf("visual"));
+  });
+});

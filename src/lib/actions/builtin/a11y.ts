@@ -46,7 +46,16 @@ const SELECTOR_HELPERS = `(() => {
   window.__seA11y = {
     focusable() {
       const q = 'a[href], button, input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex="-1"]), [role=button], [role=link], [onclick]';
-      return Array.from(document.querySelectorAll(q)).filter((el) => !el.disabled && el.getAttribute('tabindex') !== '-1' && visible(el)).map(sel).filter(Boolean);
+      const els = Array.from(document.querySelectorAll(q)).filter((el) => !el.matches(':disabled') && el.getAttribute('tabindex') !== '-1' && visible(el));
+      // A radio group is one tab stop (the checked radio, else the first); arrow keys move within it.
+      const radioStop = new Map();
+      for (const el of els) {
+        if (el.type !== 'radio' || !el.name) continue;
+        const key = (el.form ? 'f' : 'd') + ':' + el.name;
+        const cur = radioStop.get(key);
+        if (!cur || (el.checked && !cur.checked)) radioStop.set(key, el);
+      }
+      return els.filter((el) => el.type !== 'radio' || !el.name || radioStop.get((el.form ? 'f' : 'd') + ':' + el.name) === el).map(sel).filter(Boolean);
     },
     active() {
       const el = document.activeElement;
@@ -69,10 +78,15 @@ async function keyboardPass(page: Page, maxTabs: number) {
   await page.evaluate("window.__seA11y.reset()");
   const focusable = (await page.evaluate("window.__seA11y.focusable()")) as string[];
   const visited: { selector: string | null; focusVisible: boolean }[] = [];
-  const presses = Math.min(maxTabs, focusable.length + 10);
-  for (let i = 0; focusable.length && i < presses; i++) {
+  // Allowance: every focusable element plus 10, counting only presses that land in this
+  // document; stops inside iframes (null) don't use it up. maxTabs is the hard cap.
+  const allowance = focusable.length + 10;
+  let landed = 0;
+  for (let i = 0; focusable.length && i < maxTabs && landed < allowance; i++) {
     await page.keyboard.press("Tab");
-    visited.push((await page.evaluate("window.__seA11y.active()")) as { selector: string | null; focusVisible: boolean });
+    const v = (await page.evaluate("window.__seA11y.active()")) as { selector: string | null; focusVisible: boolean };
+    visited.push(v);
+    if (v.selector) landed++;
   }
   await page.evaluate("window.__seA11y.reset()");
   return analyzeTabSequence(Array.from(new Set(focusable)), visited);
@@ -87,6 +101,9 @@ export const a11yAction: ActionDefinition<A11yOptions, A11yData> = {
   kind: "page-collector",
   risk: "passive",
   dependsOn: ["discover"],
+  // Collectors run in this order on the same page. The Tab pass can load lazy content or open
+  // menus, so the measuring collectors go first.
+  runsAfter: ["performance", "visual"],
   defaultOptions: { includeAAA: false, keyboard: true, maxTabs: 60 },
   parseOptions(raw) {
     const o = { ...this.defaultOptions, ...((raw as object) ?? {}) } as A11yOptions;
