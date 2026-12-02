@@ -15,8 +15,285 @@ export interface RuleInfo {
   defaultSeverity?: Severity;
 }
 
+// Wording guide: plainTitle / whatItMeans / whyItMatters / impact are read by clients, so no
+// jargon, no rule ids, no selectors, and no more alarm than the issue deserves (say when
+// something is a best practice rather than a vulnerability). `recommendation` is the default
+// fix for the people who will make it; findings usually carry a more specific one.
 export const RULES: Record<string, RuleInfo> = {
-  // Filled in by dev A (Phase 3).
+  // ---------- smoke ----------
+  "smoke:http-error": {
+    id: "smoke:http-error",
+    title: "Page returns an HTTP error",
+    plainTitle: "Some pages show an error instead of their content",
+    whatItMeans:
+      "When we opened these pages, the server answered with an error code (such as 404 Not Found or 500 Server Error) instead of the normal page.",
+    whyItMatters: "Visitors who reach these pages see an error message, and search engines may drop them from their results.",
+    impact: "Visitors reaching these pages cannot see their content.",
+    recommendation:
+      "Restore the page or redirect its old address to the right replacement; for server errors, check the server logs for that address and fix the cause.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status",
+    defaultSeverity: "serious",
+  },
+  "smoke:console-error": {
+    id: "smoke:console-error",
+    title: "Console error",
+    plainTitle: "Pages report errors in the background",
+    whatItMeans:
+      "While the page loaded, the browser recorded an error message from the site's code. Visitors do not see these messages, but they point to something that did not work as intended.",
+    whyItMatters:
+      "Often nothing visible is wrong, but such errors can mean that a feature, a tracking tool or part of the page silently failed.",
+    impact: "A part of the page may not work as intended.",
+    recommendation: "Open the page with the browser's developer tools, find the code that logs the error and fix its cause.",
+    defaultSeverity: "moderate",
+  },
+  "smoke:page-error": {
+    id: "smoke:page-error",
+    title: "Uncaught JavaScript exception",
+    plainTitle: "A script on some pages stops with an error",
+    whatItMeans:
+      "A piece of the site's code ran into an error it did not handle, and the browser stopped running that piece of code at that point.",
+    whyItMatters:
+      "Anything that code was supposed to do afterwards, such as opening a menu, loading content or sending a form, may not happen for visitors.",
+    impact: "Interactive features on these pages may be broken.",
+    recommendation:
+      "Fix the script that throws the error (the browser's developer tools show where it happens) and handle the failure case so the rest of the page keeps working.",
+    defaultSeverity: "serious",
+  },
+  "smoke:failed-resource": {
+    id: "smoke:failed-resource",
+    title: "Failed sub-resource request",
+    plainTitle: "Some images, scripts or data fail to load",
+    whatItMeans:
+      "A page asked the server for a file or data (an image, a script, a style sheet or a background request) and did not get it, for example because it is missing or the server returned an error.",
+    whyItMatters:
+      "Visitors may see broken images, missing styling or content that never appears, and the page may load more slowly while the browser waits.",
+    impact: "Parts of these pages may be missing or look broken.",
+    recommendation: "Restore the missing file or fix the failing service, or remove the reference to it from the page.",
+    defaultSeverity: "moderate",
+  },
+  "smoke:mixed-content": {
+    id: "smoke:mixed-content",
+    title: "Mixed content (http resource on an https page)",
+    plainTitle: "Secure pages load some files over an insecure connection",
+    whatItMeans:
+      "These pages are served securely (https), but load at least one file over a plain, unencrypted connection (http).",
+    whyItMatters:
+      "Browsers block or flag such files, so parts of the page may not appear, and the unencrypted file could be altered on the way to the visitor.",
+    impact: "Some content may be blocked and the page may lose its secure padlock.",
+    recommendation:
+      'Load every file over https (or with a relative address) and add the "upgrade-insecure-requests" directive to the Content-Security-Policy.',
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/Security/Mixed_content",
+    defaultSeverity: "moderate",
+  },
+
+  // ---------- links ----------
+  "links:broken": {
+    id: "links:broken",
+    title: "Broken link",
+    plainTitle: "Some links lead nowhere",
+    whatItMeans:
+      "These links point to addresses that return an error or cannot be reached, so clicking them does not open the intended page.",
+    whyItMatters: "Visitors hit a dead end and may leave, and broken links make a site look less maintained to both people and search engines.",
+    impact: "Visitors who click these links reach an error instead of the page they wanted.",
+    recommendation: "Update each link to the page's current address, restore the missing page, or remove the link from the pages listed.",
+    defaultSeverity: "serious",
+  },
+  "links:redirect-chain": {
+    id: "links:redirect-chain",
+    title: "Redirect chain",
+    plainTitle: "Some links take several detours before arriving",
+    whatItMeans:
+      "These links work, but the visitor is forwarded through two or more intermediate addresses before reaching the final page.",
+    whyItMatters: "Each detour adds a little waiting time, and search engines may pass on less of a page's ranking through long chains.",
+    impact: "Slightly slower page loads for visitors who follow these links.",
+    recommendation: "Point the links directly at the final address, and make old addresses redirect there in a single step.",
+    defaultSeverity: "minor",
+  },
+  "links:https-downgrade": {
+    id: "links:https-downgrade",
+    title: "Link downgrades from HTTPS to HTTP",
+    plainTitle: "Some links leave the secure version of the site",
+    whatItMeans: "These links take visitors from a secure (https) page to an address that uses a plain, unencrypted connection (http).",
+    whyItMatters:
+      'On the unencrypted page, what visitors see and type can be read or changed by others on the same network, and browsers may show a "Not secure" warning.',
+    impact: "Visitors may land on pages that browsers mark as not secure.",
+    recommendation: "Use the https:// address in these links and make sure the target never redirects back to http://.",
+    defaultSeverity: "moderate",
+  },
+
+  // ---------- form-validation ----------
+  "form-validation:required-not-enforced": {
+    id: "form-validation:required-not-enforced",
+    title: "Required fields not enforced",
+    plainTitle: "Forms can be sent with required fields left empty",
+    whatItMeans:
+      "We left fields empty that the form needs, and the form neither stopped us nor showed a message. (Our test never lets such incomplete forms reach your server.)",
+    whyItMatters:
+      "Visitors may send incomplete forms without noticing, and you may receive enquiries or sign-ups that are missing essential details.",
+    impact: "Incomplete submissions and frustrated visitors.",
+    recommendation:
+      "Make the form check required fields before sending and show a clear message next to each empty field; check them on the server as well.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Learn/Forms/Form_validation",
+    defaultSeverity: "serious",
+  },
+  "form-validation:format-not-enforced": {
+    id: "form-validation:format-not-enforced",
+    title: "Format validation not enforced",
+    plainTitle: "Forms accept badly formatted entries",
+    whatItMeans:
+      "We typed values in the wrong format (for example an email address without an @) and the form accepted them without a message.",
+    whyItMatters:
+      "Typos go unnoticed, so you may be unable to reach people who contacted you, and visitors miss the chance to correct their entry.",
+    impact: "Contact details and other entries may be unusable.",
+    recommendation: "Check the format in the browser (the right field type or a pattern) and show a helpful message; check it on the server as well.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Learn/Forms/Form_validation",
+    defaultSeverity: "moderate",
+  },
+  "form-validation:length-not-enforced": {
+    id: "form-validation:length-not-enforced",
+    title: "Length limits not enforced",
+    plainTitle: "Forms accept entries that are too short or too long",
+    whatItMeans: "Fields that have a minimum or maximum length accepted entries outside those limits without a message.",
+    whyItMatters: "Entries may be cut off or rejected later by your systems, and visitors are not told what is expected.",
+    impact: "Some entries may be incomplete or rejected later.",
+    recommendation: "Enforce the length limits in the form with a visible message, and apply the same limits on the server.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Learn/Forms/Form_validation",
+    defaultSeverity: "minor",
+  },
+  "form-validation:range-not-enforced": {
+    id: "form-validation:range-not-enforced",
+    title: "Range limits not enforced",
+    plainTitle: "Forms accept numbers outside the allowed range",
+    whatItMeans: "Number fields with a lowest or highest allowed value accepted values outside that range without a message.",
+    whyItMatters: "Impossible values (such as an age of 5 where 18 is the minimum) can reach your systems and may need manual correction.",
+    impact: "Some entries may contain values you cannot use.",
+    recommendation: "Enforce the minimum and maximum in the form with a visible message, and apply the same range on the server.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Learn/Forms/Form_validation",
+    defaultSeverity: "minor",
+  },
+
+  // ---------- headers ----------
+  "headers:no-https": {
+    id: "headers:no-https",
+    title: "Page served over plain HTTP",
+    plainTitle: "Pages are not served over a secure connection",
+    whatItMeans:
+      "These pages are delivered over plain http instead of https, so the connection between the visitor and the site is not encrypted.",
+    whyItMatters:
+      'Others on the same network (for example public Wi-Fi) could read or change what visitors see and type, and browsers label such pages "Not secure".',
+    impact: 'Browsers show a "Not secure" warning and visitor data is not protected in transit.',
+    recommendation: "Serve every page over https and permanently redirect (301) all http:// addresses to https://.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/Security/Transport_Layer_Security",
+    defaultSeverity: "serious",
+  },
+  "headers:missing-hsts": {
+    id: "headers:missing-hsts",
+    title: "Missing Strict-Transport-Security (HSTS)",
+    plainTitle: "Browsers are not told to always use the secure connection",
+    whatItMeans:
+      "The site uses https, but does not tell browsers to insist on it, so a visitor's first visit could still start on an insecure connection.",
+    whyItMatters: "On an untrusted network, an attacker could intercept that first insecure step. The fix is a single server setting.",
+    impact: "A small window in which visitors' connections can be intercepted.",
+    recommendation: 'Send "Strict-Transport-Security: max-age=31536000; includeSubDomains" on every https response.',
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security",
+    defaultSeverity: "moderate",
+  },
+  "headers:missing-csp": {
+    id: "headers:missing-csp",
+    title: "Missing Content-Security-Policy",
+    plainTitle: "No policy limits which scripts may run on the pages",
+    whatItMeans:
+      "The site does not tell browsers which sources of scripts and other content to trust. This is an extra layer of protection, not a vulnerability in itself.",
+    whyItMatters:
+      "If an attacker ever managed to inject code into a page, such a policy would stop it from running; without one, injected code can act on the visitor's behalf.",
+    impact: "Weaker protection if another security problem is ever found.",
+    recommendation:
+      "Add a Content-Security-Policy header, starting with \"default-src 'self'\" and allowing only the sources the site really uses (try it in report-only mode first).",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP",
+    defaultSeverity: "moderate",
+  },
+  "headers:weak-csp": {
+    id: "headers:weak-csp",
+    title: "Content-Security-Policy is too permissive",
+    plainTitle: "The script policy is too relaxed to protect much",
+    whatItMeans:
+      "The site has a policy for which scripts may run, but it allows scripts from anywhere or scripts written directly into the page, which removes most of its protection.",
+    whyItMatters: "The policy gives little defence against injected code, so it protects less than it appears to.",
+    impact: "The existing protection is weaker than intended.",
+    recommendation: "Remove 'unsafe-inline' and * from script-src and default-src, and allow the inline scripts you need with nonces or hashes.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP",
+    defaultSeverity: "minor",
+  },
+  "headers:missing-frame-protection": {
+    id: "headers:missing-frame-protection",
+    title: "Missing clickjacking protection",
+    plainTitle: "Other websites can embed these pages",
+    whatItMeans: "The site does not stop other websites from showing its pages inside a frame on their own pages.",
+    whyItMatters: "A malicious site could show your page invisibly and trick visitors into clicking buttons on it (known as clickjacking).",
+    impact: "Visitors could be tricked into unintended clicks on your site.",
+    recommendation: "Send \"X-Frame-Options: DENY\" (or SAMEORIGIN), or add \"frame-ancestors 'self'\" to the Content-Security-Policy.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options",
+    defaultSeverity: "moderate",
+  },
+  "headers:missing-nosniff": {
+    id: "headers:missing-nosniff",
+    title: "Missing X-Content-Type-Options: nosniff",
+    plainTitle: "Browsers may guess the type of files",
+    whatItMeans: "The site does not tell browsers to trust the declared file type, so they may try to guess what a file is.",
+    whyItMatters: "In rare cases a browser can treat an uploaded or misconfigured file as a script. This is a recommended best practice.",
+    impact: "A small, standard hardening step is missing.",
+    recommendation: 'Send "X-Content-Type-Options: nosniff" on every response.',
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options",
+    defaultSeverity: "minor",
+  },
+  "headers:missing-referrer-policy": {
+    id: "headers:missing-referrer-policy",
+    title: "Missing Referrer-Policy",
+    plainTitle: "Page addresses may be shared with other websites",
+    whatItMeans: "When visitors follow a link to another site, their browser may pass on the full address of the page they came from.",
+    whyItMatters:
+      "If page addresses contain personal details or private codes, these could reach third parties. Modern browsers limit this by default, so the risk is low.",
+    impact: "Possible sharing of page addresses with other sites.",
+    recommendation: 'Send "Referrer-Policy: strict-origin-when-cross-origin" (or stricter) on every response.',
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy",
+    defaultSeverity: "minor",
+  },
+  "headers:cookie-no-httponly": {
+    id: "headers:cookie-no-httponly",
+    title: "Cookie without HttpOnly",
+    plainTitle: "Some cookies can be read by scripts on the page",
+    whatItMeans: "These cookies are not marked as off-limits to scripts, so code running on the page can read them.",
+    whyItMatters:
+      "If a cookie keeps visitors logged in and an attacker manages to run code on the page, they could copy it and take over the session. For other cookies the risk is small.",
+    impact: "Login or session cookies could be copied if another flaw is exploited.",
+    recommendation: "Add the HttpOnly flag to every cookie that scripts do not need to read, especially session and login cookies.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies",
+    defaultSeverity: "minor",
+  },
+  "headers:cookie-no-secure": {
+    id: "headers:cookie-no-secure",
+    title: "Cookie without Secure",
+    plainTitle: "Some cookies may be sent over insecure connections",
+    whatItMeans: "These cookies are not restricted to secure connections, so a browser may also send them over plain http.",
+    whyItMatters: "On an insecure connection, others on the same network could read the cookie.",
+    impact: "Cookies could be exposed on untrusted networks.",
+    recommendation: "Add the Secure flag to every cookie set on an https site.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies",
+    defaultSeverity: "moderate",
+  },
+  "headers:cookie-no-samesite": {
+    id: "headers:cookie-no-samesite",
+    title: "Cookie without SameSite",
+    plainTitle: "Some cookies do not say whether other sites may use them",
+    whatItMeans:
+      "These cookies do not state whether they may be sent along when another website links or posts to your site, so browser defaults decide.",
+    whyItMatters:
+      "Without this setting, some browsers may send the cookie with requests started by other sites, which can be misused for unwanted actions on a visitor's behalf.",
+    impact: "Slightly weaker protection against cross-site requests.",
+    recommendation: "Set SameSite=Lax (or Strict) on each cookie; use SameSite=None; Secure only for cookies that must work across sites.",
+    helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#samesitesamesite-value",
+    defaultSeverity: "minor",
+  },
 };
 
 function humanizeRule(id: string): string {
