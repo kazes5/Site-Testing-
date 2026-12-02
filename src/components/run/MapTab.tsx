@@ -203,7 +203,7 @@ function EdgeDetails({ edge, graph, onOpenNode }: { edge: GraphEdge; graph: Site
               {network.map((c, i) => (
                 <li key={i} className="mono break">
                   <span className="badge method">{c.method}</span> {c.url}{" "}
-                  <span className={c.blocked ? "rx-blocked" : "mono-dim"}>{c.blocked ? "blocked by the request guard" : c.status ?? "no response"}</span>
+                  <div className={c.blocked ? "rx-blocked" : "mono-dim"}>{c.blocked ? "blocked by the request guard" : c.status ?? "no response"}</div>
                 </li>
               ))}
             </ul>

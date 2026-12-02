@@ -182,7 +182,7 @@ dialog.rx-dialog::backdrop { background: color-mix(in srgb, var(--code-bg) 55%, 
 .rx-steps-preview { margin: 0; padding-left: var(--space-5); font-size: var(--text-sm); max-height: 220px; overflow: auto; border: var(--border-width) solid var(--line); background: var(--paper); padding-top: var(--space-2); padding-bottom: var(--space-2); }
 .rx-steps-preview li { overflow-wrap: anywhere; padding: var(--space-0_5) 0; }
 
-.rx-session-forms { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-3); }
+.rx-session-forms { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-4); margin-top: var(--space-3); }
 .rx-session-forms > form { border: var(--border-width) solid var(--line); background: var(--paper); padding: var(--space-3) var(--space-3_5); display: flex; flex-direction: column; gap: var(--space-2_5); min-width: 0; }
 .rx-session-forms h3 { margin: 0; font-size: var(--text-base); }
 .rx-session-forms .field { display: flex; flex-direction: column; gap: var(--space-1); }

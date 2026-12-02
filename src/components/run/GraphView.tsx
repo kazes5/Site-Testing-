@@ -105,6 +105,8 @@ function buildStyle(): any[] {
       selector: 'edge[status = "skipped-dangerous"]',
       style: { "line-color": v("--danger", "#a83b32"), "target-arrow-color": v("--danger", "#a83b32"), "target-arrow-shape": "tee", color: v("--danger", "#a83b32") },
     },
+    // An action with no visible change loops back to its own node; make the loop big enough to see.
+    { selector: "edge:loop", style: { "control-point-step-size": 60 } },
     { selector: "edge:selected", style: { width: 4, "line-color": v("--focus", ink), "target-arrow-color": v("--focus", ink) } },
   ];
 }
