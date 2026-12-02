@@ -17,8 +17,8 @@
 | 1 | Mapping: discover, extract, site graph + exports, runs UI, CLI | ✅ Done |
 | 2 | Starter tests: smoke, links, form validation, headers; AI plan → review → export suite → run suite; Settings | ✅ Done |
 | 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | ✅ Done |
-| 4 | Flows, logins and input robustness | 🔄 In progress (MVP level, started 2026-12-02) |
-| 5 | Non-functional: accessibility, performance, responsive & cross-browser, visual | ⏳ Planned |
+| 4 | Flows, logins and input robustness | ✅ Done (MVP) |
+| 5 | Non-functional: accessibility, performance, responsive & cross-browser, visual | ⏳ Next — ready to start (MVP level) |
 | 6 | Security: auth checks, injection & XSS, rate limits | ⏳ Planned |
 | 7 | Maintenance & polish: map diffing, compare view | ⏳ Planned |
 
@@ -27,46 +27,32 @@
 | Suite | Result |
 |---|---|
 | Type check, production build | clean |
-| Unit tests (`npm run test:unit`) | 232 passed |
+| Unit tests (`npm run test:unit`) | 264 passed |
 | Acceptance tests (`npm run test:acceptance`) | 181 passed, 1 skipped (intrusive actions; none exist yet) |
 | End-to-end browser tests (`npm run test:e2e`) | 23 / 23 passed; the run fails if the test site records any data-changing or dangerous request |
-| Accessibility (axe) | 0 violations on every app page and dashboard tab (Phase 2 audit) and on both report editions (template specimen and report page checks in Phase 3) |
+| Accessibility (axe) | 0 violations on every app page and dashboard tab (Phase 2 audit) and on both report editions (Phase 3); Phase 4 views not separately audited (MVP) |
 
 ### Actions
 
 | Status | Actions |
 |---|---|
-| ✅ Built | `discover`, `extract` (Phase 1) · `smoke`, `links`, `form-validation`, `headers`, `ai-plan`, `review`, `export-suite`, `run-suite` (Phase 2) · report built automatically after every run (Phase 3) |
-| ⏳ Phase 4 | `flows`, `flow-tests`, `fuzz`, `negative-paths` |
+| ✅ Built | `discover`, `extract` (Phase 1) · `smoke`, `links`, `form-validation`, `headers`, `ai-plan`, `review`, `export-suite`, `run-suite` (Phase 2) · report built automatically after every run (Phase 3) · `flows`, `flow-tests`, `negative-paths`, `fuzz`, login sessions (Phase 4) |
 | ⏳ Phase 5 | `a11y`, `performance`, `responsive`, `visual` |
 | ⏳ Phase 6 | `auth-checks`, `injection`, `rate-limits` |
 | ⏳ Phase 7 | `map-diff` |
 
 ### In progress now
 
-**Phase 4 (Flows, logins and input robustness), MVP level.** Two developers in parallel
-worktrees plus the lead (brief: `docs/phase4/BRIEF.md`). The lead committed the contracts
-(auth profile metadata, `RunSettings.authProfile`, flow graph node/edge kinds, result types
-for flows, flow tests, negative paths and fuzz) and a logged-in app on the fixture site
-(`/qa/app/`: login, protected dashboard with a modal and tabs, shop with a cart POST,
-checkout with "Place order", escaped search vs unescaped echo, "Sign out").
-
-| Role | Task |
-|---|---|
-| Backend developer | Auth profiles (import, record in a visible browser, used by every browser context), saved-flows API, `flows` explorer (clicks, modals, states, network; dangerous actions skipped; read-only on production), `flow-tests`, `negative-paths`, `fuzz`, rule catalog entries; few tests + one smoke run |
-| Frontend developer | Settings → Login sessions, "Log in with" on New run, new presets, map with click/submit edges and modal/state nodes, "Save path as flow", result views |
+Nothing — Phase 4 closed on 2026-12-02. Phase 5 starts when you give the go-ahead (MVP level).
 
 ### Next up
 
-1. **Phase 4** (in progress, see above). Scope:
-   - **Backend:** auth profiles (record a login in a visible browser, or import a session), the `flows` explorer (state graph: clicks, modals, network calls, dummy data; dangerous actions skipped; read-only on production), `flow-tests`, `negative-paths`, `fuzz`.
-   - **Frontend:** auth profile management in Settings, the map showing flow edges and modal states, saving a path as a flow, result views for the new actions.
-   - **Tests:** a few focused tests per action and one smoke run on the fixture (extended with a login and a signup → checkout flow). Safety tested strictly.
-2. **Small open items** (picked up when convenient):
-   - Redirects that only add/remove a trailing slash aren't recorded as `finalUrl` (needs a crawler tweak); harmless today.
-   - The technical HTML repeats a screenshot's data URI each time it appears (bigger file).
-   - The report renderer loads `react-dom/server` at runtime (Next 14 forbids it in route handlers); fine while the template uses no hooks or context.
-   - `@anthropic-ai/sdk` upgrade for the refusal fallback: deferred until you want it.
+1. **Phase 5 (Non-functional)** at MVP level: `a11y` (axe per page + a simple keyboard pass), `performance` (in-crawl timings and Core Web Vitals; Lighthouse for a few pages), `responsive` (phone / tablet / desktop in Chromium, optionally Firefox and WebKit), `visual` (compare screenshots with a baseline run). Two developers + lead.
+2. **Known limits from Phase 4** (accepted for MVP):
+   - No scripted login or automatic re-login when a session expires mid-run; re-record the session.
+   - Exported suites don't carry the login session, so exported flow tests on protected pages fail outside the app.
+   - The map labels every node "anonymous" even on logged-in runs.
+3. **Small open items** (from Phase 3): trailing-slash redirects not recorded as `finalUrl`; screenshots repeated as data URIs in the technical HTML; `react-dom/server` loaded at runtime by the report renderer; `@anthropic-ai/sdk` upgrade deferred.
 
 ### Plan change log
 
@@ -79,6 +65,7 @@ checkout with "Place order", escaped search vs unescaped echo, "Sign out").
 | 2026-12-01 | Phase 2 run as a five-role team in parallel worktrees. New shared contracts: step format, per-action result types, soft ordering (`runsAfter`), action availability (`isAvailable`). |
 | 2026-12-01 | Safety: the passive crawl no longer follows links matching the dangerous-action list (e.g. "Sign out"); found on the `/qa/` fixture during Phase 2. Form validation never lets deliberately invalid submissions through, even in full mode. |
 | 2026-12-01 | This file renamed from `PLAN_V2.md` to `PLAN.md`; the v1 plan moved to `docs/history/`. All references in code and docs updated. |
+| 2026-12-02 | **Phase 4 done (MVP).** Login sessions (import, or record in a visible browser) used by every browser of a run; flow explorer (clicks, dialogs, UI states, network calls; dangerous actions skipped; read-only on production) merged into the map; flow tests (auto-derived and saved paths), negative paths (back, reload, double click, expired session), fuzzing (GET forms; POST only in full mode). Verified: unit 264, acceptance 181 + 1 skipped, e2e 23/23, plus a real logged-in run on the fixture app. |
 | 2026-12-02 | **Phase 4 started** at MVP level with two developers; contracts and the `/qa/app/` fixture app committed. |
 | 2026-12-02 | **Phase 3 done.** Reports in two editions (client, technical) and five formats (in-app, HTML, PDF, JSON, CSV) built automatically after every run; branding; theme toggle; carry-overs done (header grades, rule-catalog titles, shared result type, `finalUrl`, `test_result` event). Verified once at MVP level: unit 232, acceptance 181 + 1 skipped, e2e 23/23. |
 | 2026-12-02 | **MVP level from now on (your decision):** it's an internal tool, so less testing effort. QA's Phase 3 work was wrapped up with what was already written; from Phase 4 on the team is smaller and testing follows the MVP policy (§14). Safety stays strictly tested. |
@@ -698,7 +685,7 @@ it (e.g. safety). Testing follows the MVP policy in §14.
 - Carry-over from Phase 2 (see Status → Next up).
 - ✅ *Exit:* every run produces a detailed report, and every later action automatically adds a section.
 
-**Phase 4: Flows, auth & robustness** 🔄 in progress (MVP)
+**Phase 4: Flows, auth & robustness** ✅ (MVP)
 - Auth profiles (record/import/scripted), dual-identity crawl, session-expiry handling.
 - `flows` explorer (state graph, modals, network capture, dummy data + fixtures) and graph view with flow selection.
 - `flow-tests`, `negative-paths`, `fuzz`.
@@ -954,4 +941,24 @@ pages, technical 30); the client edition contains no rule ids, locators or secre
 **Not done (MVP):** QA's full axe matrix for the report page (both editions × themes ×
 widths) was dropped unrun; the template specimen and the frontend's report-page checks were
 axe-clean.
+
+### Phase 4: Flows, logins and input robustness ✅ (MVP)
+
+Two developers + lead (brief: `docs/phase4/BRIEF.md`).
+
+| Area | What |
+|---|---|
+| Login sessions (backend) | `src/lib/auth/`: import a storageState or cookies, or record by logging in in a visible browser (saved when the window closes); stored owner-only under `data/auth/` (gitignored); applied to every browser context of a run (crawl, form validation, links, flows, fuzz…); API never returns cookie values. |
+| Flow explorer (backend) | `flows`: clicks buttons, tabs and unexplored links from each page; detects page changes, dialogs and UI states; records XHR/fetch calls (redacted, blocked ones marked); every click checked against the dangerous-action list; RequestGuard in the run's mode; forms only submitted in full mode. Merged into `graph.json`, Mermaid and DOT. |
+| Tests from flows (backend) | `flow-tests` (shortest click paths to every dialog/state plus saved flows, run with the step interpreter, exported with the suite), `negative-paths` (back, reload, double click → duplicate requests, expired session), `fuzz` (long text, emoji, RTL/zero-width, HTML marker, quotes; flags unescaped output, 5xx, JS errors, overflow). Rule catalog and report texts for all new findings. |
+| UI (frontend) | Settings → Login sessions; "Log in with" on New run; presets "Functional + flows" and "Everything"; map with click/submit edges, dialog and state shapes, dangerous skips in red, edge details, "Save path as flow"; result tabs for the four actions. |
+
+**Real check on the fixture's logged-in app:** the help dialog and the Activity tab state were
+found; "Sign out" and "Place order" were skipped; the cart POST was blocked and nothing that
+changes data was sent; the double-clicked "Add to cart" was flagged; the unescaped echo form
+was flagged and the escaped search form wasn't; the session cookie appears nowhere in the run
+folder or report; no browser errors.
+
+**Two older tests updated** (export-suite ordering now includes the new test actions; Settings
+now has two form blocks).
 
