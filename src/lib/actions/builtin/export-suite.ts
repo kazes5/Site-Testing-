@@ -40,7 +40,7 @@ export const exportSuiteAction: ActionDefinition<Record<string, never>, SuiteDat
   kind: "site",
   risk: "passive",
   dependsOn: ["discover"],
-  runsAfter: ["smoke", "links", "form-validation", "headers", "review"],
+  runsAfter: ["smoke", "links", "form-validation", "flow-tests", "fuzz", "negative-paths", "headers", "review"],
   defaultOptions: {},
 
   async run(ctx) {
