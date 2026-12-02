@@ -24,6 +24,7 @@ export interface RunSettings {
   excludePatterns?: string[];
   delayMs: number; // politeness delay between page loads
   respectRobots: boolean; // skip URLs disallowed by robots.txt (the seed URL is always crawled)
+  authProfile?: string | null; // name of a saved login session (data/auth/<name>.json) used by every browser context of the run
 }
 
 export const DEFAULT_RUN_SETTINGS: RunSettings = {

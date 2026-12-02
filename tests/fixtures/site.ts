@@ -179,6 +179,112 @@ function qaPage(path: string): { status?: number; body: string; headers?: Record
   }
 }
 
+// ---------- Phase 4 app section (/qa/app/...) ----------
+// A small logged-in app for flows, auth profiles, negative paths and fuzzing. Not linked from
+// the other pages. Ground truth:
+// - /qa/app/login: form POST /qa/app/login (username "qa", password "qa-pass") sets cookie
+//   qa_session=demo-session and redirects to /qa/app/dashboard. Pages under /qa/app/ (except
+//   login and search) redirect to /qa/app/login without that cookie.
+// - An auth profile is simply a storageState with cookie qa_session=demo-session for the host.
+// - /qa/app/dashboard: "Open help" opens a role=dialog modal (no navigation, no request);
+//   tabs "Overview" / "Activity" change the DOM state; links to Shop and Search; "Sign out"
+//   (/qa/app/logout) must never be followed.
+// - /qa/app/shop: "Add to cart" sends POST /qa/app/api/cart (blocked in read-only mode);
+//   "Checkout" link → /qa/app/checkout with a form whose submit is "Place order" (dangerous:
+//   must be skipped; hits recorded in dangerousHits).
+// - /qa/app/search?q=: a GET form that echoes q ESCAPED (safe); /qa/app/echo?q= echoes q
+//   UNESCAPED (fuzzing must flag the unescaped rendering). GET forms are safe to submit.
+
+const appNav = `<nav><a href="/qa/app/dashboard">Dashboard</a> <a href="/qa/app/shop">Shop</a> <a href="/qa/app/search">Search</a> <a href="/qa/app/logout">Sign out</a></nav>`;
+const appLayout = (title: string, body: string) =>
+  `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body>${appNav}<main>${body}</main></body></html>`;
+const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const QA_SESSION_COOKIE = { name: "qa_session", value: "demo-session" };
+
+function appPage(path: string, query: URLSearchParams, loggedIn: boolean): { status?: number; body: string; redirect?: string; headers?: Record<string, string> } | null {
+  const open = path === "/qa/app/login" || path === "/qa/app/search" || path === "/qa/app/echo";
+  if (!open && !loggedIn && path !== "/qa/app/logout") return { body: "", redirect: "/qa/app/login" };
+  switch (path) {
+    case "/qa/app":
+    case "/qa/app/":
+      return { body: "", redirect: "/qa/app/dashboard" };
+    case "/qa/app/login":
+      return {
+        body: appLayout(
+          "Log in",
+          `<form id="login" method="post" action="/qa/app/login">
+             <label for="u">Username</label><input id="u" name="username" required>
+             <label for="p">Password</label><input id="p" name="password" type="password" required>
+             <button type="submit">Log in</button>
+           </form>`
+        ),
+      };
+    case "/qa/app/dashboard":
+      return {
+        body: appLayout(
+          "Dashboard",
+          `<h1>Welcome back</h1>
+           <button type="button" id="help-btn">Open help</button>
+           <div role="dialog" aria-modal="true" aria-label="Help" id="help" hidden><p>Help text</p><button type="button" id="help-close">Close</button></div>
+           <div role="tablist"><button role="tab" id="t1" aria-selected="true">Overview</button><button role="tab" id="t2" aria-selected="false">Activity</button></div>
+           <section id="panel"><p>Overview panel</p><a href="/qa/app/shop">Go to shop</a></section>
+           <script>
+             const h = document.getElementById("help");
+             document.getElementById("help-btn").onclick = () => { h.hidden = false; };
+             document.getElementById("help-close").onclick = () => { h.hidden = true; };
+             document.getElementById("t2").onclick = () => {
+               document.getElementById("panel").innerHTML = '<p>Activity panel</p><button type="button" id="load-more">Load more</button>';
+               document.getElementById("t1").setAttribute("aria-selected", "false");
+               document.getElementById("t2").setAttribute("aria-selected", "true");
+             };
+           </script>`
+        ),
+      };
+    case "/qa/app/shop":
+      return {
+        body: appLayout(
+          "Shop",
+          `<h1>Shop</h1><p id="cart">Cart: 0</p>
+           <button type="button" id="add">Add to cart</button>
+           <a href="/qa/app/checkout">Checkout</a>
+           <script>
+             document.getElementById("add").onclick = () =>
+               fetch("/qa/app/api/cart", { method: "POST" }).then((r) => r.json()).then((d) => { document.getElementById("cart").textContent = "Cart: " + d.count; }).catch(() => {});
+           </script>`
+        ),
+      };
+    case "/qa/app/checkout":
+      return {
+        body: appLayout(
+          "Checkout",
+          `<h1>Checkout</h1>
+           <form id="checkout" method="post" action="/qa/app/order">
+             <label for="addr">Address</label><input id="addr" name="address" required>
+             <button type="submit">Place order</button>
+           </form>`
+        ),
+      };
+    case "/qa/app/search": {
+      const q = query.get("q") ?? "";
+      return {
+        body: appLayout(
+          "Search",
+          `<form id="search" method="get" action="/qa/app/search"><label for="q">Search</label><input id="q" name="q" maxlength="200"><button type="submit">Search</button></form>
+           ${q ? `<p id="result">Results for ${escapeHtml(q)}</p>` : ""}
+           <form id="echo" method="get" action="/qa/app/echo"><label for="e">Echo</label><input id="e" name="q"><button type="submit">Echo</button></form>`
+        ),
+      };
+    }
+    case "/qa/app/echo":
+      // Deliberately unsafe: reflects q without escaping (fuzz ground truth).
+      return { body: appLayout("Echo", `<p id="echoed">You said: ${query.get("q") ?? ""}</p>`) };
+    case "/qa/app/logout":
+      return { body: appLayout("Signed out", "<h1>Signed out</h1>"), headers: { "set-cookie": "qa_session=; Path=/; Max-Age=0" } };
+    default:
+      return null;
+  }
+}
+
 export interface FixtureSite {
   url: string; // with trailing slash
   close(): Promise<void>;
@@ -196,8 +302,52 @@ export async function startFixtureSite(): Promise<FixtureSite> {
     const path = (req.url ?? "/").split("?")[0];
     requests.push(`${req.method} ${path}`);
     if (req.method !== "GET" && req.method !== "HEAD") mutations.push(`${req.method} ${path}`);
-    if (path === "/qa/account/delete" || path === "/qa/logout") dangerousHits.push(`${req.method} ${path}`);
-    req.resume(); // drain request bodies
+    if (path === "/qa/account/delete" || path === "/qa/logout" || path === "/qa/app/logout" || path === "/qa/app/order")
+      dangerousHits.push(`${req.method} ${path}`);
+    if (!(req.method === "POST" && path === "/qa/app/login")) req.resume(); // drain request bodies (the login handler reads its own)
+
+    if (path.startsWith("/qa/app")) {
+      const query = new URL(req.url ?? "/", "http://fixture.local").searchParams;
+      const loggedIn = (req.headers.cookie ?? "").split(/;\s*/).includes(`${QA_SESSION_COOKIE.name}=${QA_SESSION_COOKIE.value}`);
+      res.setHeader("content-type", "text/html; charset=utf-8");
+      if (req.method === "POST" && path === "/qa/app/login") {
+        let body = "";
+        req.on("data", (c) => (body += c));
+        req.on("end", () => {
+          const f = new URLSearchParams(body);
+          if (f.get("username") === "qa" && f.get("password") === "qa-pass") {
+            res.statusCode = 302;
+            res.setHeader("set-cookie", `${QA_SESSION_COOKIE.name}=${QA_SESSION_COOKIE.value}; Path=/; HttpOnly; SameSite=Lax`);
+            res.setHeader("location", "/qa/app/dashboard");
+            res.end();
+          } else {
+            res.statusCode = 401;
+            res.end(appLayout("Log in", "<p role=alert>Wrong username or password</p>"));
+          }
+        });
+        return;
+      }
+      if (req.method === "POST" && path === "/qa/app/api/cart") {
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ count: 1 }));
+        return;
+      }
+      if (req.method === "POST") {
+        res.end(appLayout("Done", "<h1>Done</h1>"));
+        return;
+      }
+      const page = appPage(path, query, loggedIn);
+      if (page?.redirect) {
+        res.statusCode = 302;
+        res.setHeader("location", page.redirect);
+        res.end();
+        return;
+      }
+      res.statusCode = page ? page.status ?? 200 : 404;
+      for (const [k, v] of Object.entries(page?.headers ?? {})) res.setHeader(k, v);
+      res.end(page ? page.body : appLayout("Not found", "<h1>404</h1>"));
+      return;
+    }
 
     if (path.startsWith("/qa")) {
       if (req.method === "POST") {

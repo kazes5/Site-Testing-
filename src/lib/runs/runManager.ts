@@ -43,6 +43,7 @@ const RunRequestSchema = z.object({
       excludePatterns: z.array(z.string()),
       delayMs: z.number().int().min(0).max(10_000),
       respectRobots: z.boolean(),
+      authProfile: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).nullable(),
     })
     .partial()
     .optional(),

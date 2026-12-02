@@ -110,6 +110,60 @@ export interface FormValidationData extends TestActionData {
   blockedRequests: number;
 }
 
+// ---------- flows (site action, interactive; Phase 4) ----------
+/** A UI state reached by clicking: a page, or a modal/state on the same URL. */
+export interface FlowState {
+  id: string; // page id for pages; "<pageId>~<hash>" for modal/state nodes
+  kind: "page" | "modal" | "state";
+  url: string;
+  title: string;
+  domSignature: string; // hash of the interactive-element set
+  screenshot?: string; // run-relative
+}
+export interface FlowEdge {
+  id: string;
+  from: string; // FlowState id
+  to: string | null; // null when the action failed or was skipped
+  kind: "click" | "submit";
+  label: string | null;
+  locator: string;
+  status: "explored" | "skipped-dangerous" | "skipped-limit" | "failed";
+  urlChanged: boolean;
+  modalOpened: boolean;
+  domChanged: boolean;
+  network: { method: string; url: string; status: number | null; blocked?: boolean }[]; // redacted URLs
+  note?: string;
+}
+export interface FlowsData {
+  mode: "read-only" | "full";
+  identity: "anonymous" | { profile: string };
+  states: FlowState[];
+  edges: FlowEdge[];
+  stats: { states: number; explored: number; skippedDangerous: number; skippedLimit: number; failed: number; blockedRequests: number; mutatingRequestsSent: number };
+}
+
+/** A path worth replaying: auto-derived from the flows graph or saved by the user from the map. */
+export interface SavedFlow {
+  id: string;
+  name: string;
+  host: string;
+  startUrl: string;
+  steps: import("../steps/types").Step[];
+  createdAt: string;
+  source: "auto" | "saved";
+}
+
+export interface FlowTestsData extends TestActionData {
+  flows: SavedFlow[];
+}
+export interface NegativePathsData extends TestActionData {
+  scenarios: { id: string; flowId: string; kind: "double-submit" | "back" | "reload" | "expired-session"; passed: boolean; note?: string }[];
+}
+export interface FuzzData extends TestActionData {
+  mode: "read-only" | "full";
+  fields: { pageId: string; url: string; formId: string | null; field: string; payloads: number; problems: number }[];
+}
+
 // ---------- ai-plan / review (v1 analyzer and plan editor, ported) ----------
 export interface AiPlanData {
   provider: "anthropic" | "openrouter";

@@ -17,7 +17,7 @@
 | 1 | Mapping: discover, extract, site graph + exports, runs UI, CLI | ✅ Done |
 | 2 | Starter tests: smoke, links, form validation, headers; AI plan → review → export suite → run suite; Settings | ✅ Done |
 | 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | ✅ Done |
-| 4 | Flows, logins and input robustness | ⏳ Next — ready to start (MVP level) |
+| 4 | Flows, logins and input robustness | 🔄 In progress (MVP level, started 2026-12-02) |
 | 5 | Non-functional: accessibility, performance, responsive & cross-browser, visual | ⏳ Planned |
 | 6 | Security: auth checks, injection & XSS, rate limits | ⏳ Planned |
 | 7 | Maintenance & polish: map diffing, compare view | ⏳ Planned |
@@ -44,12 +44,21 @@
 
 ### In progress now
 
-Nothing — Phase 3 closed on 2026-12-02. Phase 4 starts when you give the go-ahead, at MVP
-level (smaller team, lighter testing; §13, §14).
+**Phase 4 (Flows, logins and input robustness), MVP level.** Two developers in parallel
+worktrees plus the lead (brief: `docs/phase4/BRIEF.md`). The lead committed the contracts
+(auth profile metadata, `RunSettings.authProfile`, flow graph node/edge kinds, result types
+for flows, flow tests, negative paths and fuzz) and a logged-in app on the fixture site
+(`/qa/app/`: login, protected dashboard with a modal and tabs, shop with a cart POST,
+checkout with "Place order", escaped search vs unescaped echo, "Sign out").
+
+| Role | Task |
+|---|---|
+| Backend developer | Auth profiles (import, record in a visible browser, used by every browser context), saved-flows API, `flows` explorer (clicks, modals, states, network; dangerous actions skipped; read-only on production), `flow-tests`, `negative-paths`, `fuzz`, rule catalog entries; few tests + one smoke run |
+| Frontend developer | Settings → Login sessions, "Log in with" on New run, new presets, map with click/submit edges and modal/state nodes, "Save path as flow", result views |
 
 ### Next up
 
-1. **Phase 4 (Flows, logins and input robustness)** at MVP level, two developers + lead:
+1. **Phase 4** (in progress, see above). Scope:
    - **Backend:** auth profiles (record a login in a visible browser, or import a session), the `flows` explorer (state graph: clicks, modals, network calls, dummy data; dangerous actions skipped; read-only on production), `flow-tests`, `negative-paths`, `fuzz`.
    - **Frontend:** auth profile management in Settings, the map showing flow edges and modal states, saving a path as a flow, result views for the new actions.
    - **Tests:** a few focused tests per action and one smoke run on the fixture (extended with a login and a signup → checkout flow). Safety tested strictly.
@@ -70,6 +79,7 @@ level (smaller team, lighter testing; §13, §14).
 | 2026-12-01 | Phase 2 run as a five-role team in parallel worktrees. New shared contracts: step format, per-action result types, soft ordering (`runsAfter`), action availability (`isAvailable`). |
 | 2026-12-01 | Safety: the passive crawl no longer follows links matching the dangerous-action list (e.g. "Sign out"); found on the `/qa/` fixture during Phase 2. Form validation never lets deliberately invalid submissions through, even in full mode. |
 | 2026-12-01 | This file renamed from `PLAN_V2.md` to `PLAN.md`; the v1 plan moved to `docs/history/`. All references in code and docs updated. |
+| 2026-12-02 | **Phase 4 started** at MVP level with two developers; contracts and the `/qa/app/` fixture app committed. |
 | 2026-12-02 | **Phase 3 done.** Reports in two editions (client, technical) and five formats (in-app, HTML, PDF, JSON, CSV) built automatically after every run; branding; theme toggle; carry-overs done (header grades, rule-catalog titles, shared result type, `finalUrl`, `test_result` event). Verified once at MVP level: unit 232, acceptance 181 + 1 skipped, e2e 23/23. |
 | 2026-12-02 | **MVP level from now on (your decision):** it's an internal tool, so less testing effort. QA's Phase 3 work was wrapped up with what was already written; from Phase 4 on the team is smaller and testing follows the MVP policy (§14). Safety stays strictly tested. |
 | 2026-12-01 | **Phase 3 started.** Defaults taken on the open questions: a system/light/dark theme toggle is built in Phase 3; the Anthropic SDK upgrade is deferred. Report contracts committed; reports are built automatically when a run finishes; branding logos limited to PNG/JPEG (SVG can carry script). |
@@ -688,7 +698,7 @@ it (e.g. safety). Testing follows the MVP policy in §14.
 - Carry-over from Phase 2 (see Status → Next up).
 - ✅ *Exit:* every run produces a detailed report, and every later action automatically adds a section.
 
-**Phase 4: Flows, auth & robustness**
+**Phase 4: Flows, auth & robustness** 🔄 in progress (MVP)
 - Auth profiles (record/import/scripted), dual-identity crawl, session-expiry handling.
 - `flows` explorer (state graph, modals, network capture, dummy data + fixtures) and graph view with flow selection.
 - `flow-tests`, `negative-paths`, `fuzz`.

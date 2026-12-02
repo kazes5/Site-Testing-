@@ -18,7 +18,7 @@ export interface GraphPageInput {
 
 export interface GraphNode {
   id: string;
-  kind: "page"; // "modal" | "state" arrive with the flows action (Phase 4)
+  kind: "page" | "modal" | "state"; // modal/state: same URL, different UI state (flows action)
   url: string;
   path: string;
   urlTemplate: string;
@@ -39,7 +39,11 @@ export interface GraphEdge {
   id: string;
   from: string;
   to: string;
-  kind: "link"; // "click" | "submit" arrive with the flows action
+  kind: "link" | "click" | "submit"; // click/submit edges come from the flows action
+  /** flows edges: what was done and what happened (no field values for passwords). */
+  action?: { label: string | null; locator: string; input?: Record<string, string> };
+  result?: { urlChanged: boolean; modalOpened: boolean; domChanged: boolean; network: { method: string; url: string; status: number | null; blocked?: boolean }[] };
+  status?: "explored" | "skipped-dangerous" | "skipped-limit" | "failed";
   tree: boolean; // the link through which the crawler first found the target
   global: boolean; // the target is linked from most pages (nav/footer)
 }
