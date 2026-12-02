@@ -141,6 +141,7 @@ const CELL_TONES: Record<string, "good" | "bad" | "warn" | "neutral"> = {
   blocked: "warn",
   skip: "neutral",
   skipped: "neutral",
+  "n/a": "neutral",
 };
 
 function httpStatusText(status: number): { text: string; bad: boolean } {
