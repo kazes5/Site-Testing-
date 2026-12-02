@@ -548,6 +548,37 @@ export const RULES: Record<string, RuleInfo> = {
     recommendation: "Combine or remove scripts, styles and third-party tags, and lazy-load images below the fold.",
     defaultSeverity: "minor",
   },
+  // ---------- responsive ----------
+  "responsive:horizontal-overflow": {
+    id: "responsive:horizontal-overflow",
+    title: "Horizontal overflow",
+    plainTitle: "Some pages don't fit on a phone screen",
+    whatItMeans: "On smaller screens these pages are wider than the screen, so visitors have to scroll sideways.",
+    whyItMatters: "Most visitors use phones; pages that scroll sideways feel broken and hide content off-screen.",
+    impact: "Phone visitors have to scroll sideways.",
+    recommendation: "Let wide elements shrink (max-width: 100%, flexible widths instead of fixed pixel widths) and test at 390px wide.",
+    defaultSeverity: "moderate",
+  },
+  "responsive:browser-only-error": {
+    id: "responsive:browser-only-error",
+    title: "Browser-specific script error",
+    plainTitle: "Some pages break in certain browsers",
+    whatItMeans: "These pages show script errors in one browser (for example Safari's engine or Firefox) but not in others.",
+    whyItMatters: "Visitors using that browser may find buttons or features that don't work.",
+    impact: "Some features may not work for visitors on certain browsers.",
+    recommendation: "Reproduce the error in that browser and fix or polyfill the feature it lacks.",
+    defaultSeverity: "serious",
+  },
+  "responsive:load-failed": {
+    id: "responsive:load-failed",
+    title: "Page failed to load in a browser or size",
+    plainTitle: "Some pages didn't open in every browser",
+    whatItMeans: "These pages could not be opened at some screen sizes or in some browsers during the test.",
+    whyItMatters: "Visitors in that situation may not be able to see the page at all.",
+    impact: "Some visitors may not be able to open these pages.",
+    recommendation: "Open the page in that browser and size and check for browser-specific redirects or errors.",
+    defaultSeverity: "serious",
+  },
 };
 
 function humanizeRule(id: string): string {

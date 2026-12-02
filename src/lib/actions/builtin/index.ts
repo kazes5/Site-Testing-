@@ -12,6 +12,7 @@ import { headersAction } from "./headers";
 import { linksAction } from "./links";
 import { negativePathsAction } from "./negative-paths";
 import { performanceAction } from "./performance";
+import { responsiveAction } from "./responsive";
 import { reviewAction } from "./review";
 import { runSuiteAction } from "./run-suite";
 import { smokeAction } from "./smoke";
@@ -30,6 +31,7 @@ export function registerBuiltinActions(registry: ActionRegistry): ActionRegistry
   registry.register(headersAction);
   registry.register(a11yAction);
   registry.register(performanceAction);
+  registry.register(responsiveAction);
   registry.register(aiPlanAction);
   registry.register(reviewAction);
   registry.register(exportSuiteAction);
