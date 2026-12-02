@@ -2,6 +2,7 @@
 // Node imports, so the dashboard builds the same graph live in the browser from crawl
 // events that the server writes to graph.json at the end.
 import type { ExtractData, FormRecord, ActionElement, FieldRecord } from "../extract/types";
+import type { FlowsData } from "../actions/results";
 
 export interface GraphPageInput {
   id: string;
@@ -44,6 +45,8 @@ export interface GraphEdge {
   action?: { label: string | null; locator: string; input?: Record<string, string> };
   result?: { urlChanged: boolean; modalOpened: boolean; domChanged: boolean; network: { method: string; url: string; status: number | null; blocked?: boolean }[] };
   status?: "explored" | "skipped-dangerous" | "skipped-limit" | "failed";
+  /** flows edges: why it was skipped or failed, or what else happened. Skipped/failed edges have no target and point back at `from` (a self-loop). */
+  note?: string;
   tree: boolean; // the link through which the crawler first found the target
   global: boolean; // the target is linked from most pages (nav/footer)
 }
@@ -141,6 +144,70 @@ export function buildSiteGraph(
   };
 }
 
+/**
+ * Adds the flows action's state graph: modal/state nodes and pages reached only by clicking
+ * become nodes; every flow edge becomes a click/submit edge. Skipped and failed edges have no
+ * target, so they point back at their source (a self-loop the views draw as "not explored").
+ */
+export function mergeFlows(graph: SiteGraph, flows: FlowsData): SiteGraph {
+  const nodes = [...graph.nodes];
+  const ids = new Set(nodes.map((n) => n.id));
+  const firstFrom = new Map<string, string>();
+  for (const e of flows.edges) if (e.to && e.to !== e.from && !firstFrom.has(e.to)) firstFrom.set(e.to, e.from);
+  const depthOf = new Map(nodes.map((n) => [n.id, n.depth]));
+
+  for (const s of flows.states) {
+    if (ids.has(s.id)) continue;
+    const from = firstFrom.get(s.id) ?? null;
+    const parentDepth = from !== null ? depthOf.get(from) ?? 0 : 0;
+    nodes.push({
+      id: s.id,
+      kind: s.kind,
+      url: s.url,
+      path: pathOf(s.url),
+      urlTemplate: pathOf(s.url),
+      title: s.title,
+      status: 200,
+      depth: parentDepth + 1,
+      section: sectionOf(s.url),
+      identity: "anonymous",
+      foundVia: ["flow"],
+      discoveredFrom: from,
+      screenshot: s.screenshot ?? null,
+      forms: [],
+      looseFields: [],
+      elements: [],
+    });
+    ids.add(s.id);
+    depthOf.set(s.id, parentDepth + 1);
+  }
+
+  const edges = graph.edges.filter((e) => e.kind === "link"); // re-merging replaces earlier flow edges
+  for (const e of flows.edges) {
+    if (!ids.has(e.from)) continue;
+    const to = e.to && ids.has(e.to) ? e.to : e.from;
+    const input = (e as { input?: Record<string, string> }).input;
+    edges.push({
+      id: `flow:${e.id}`,
+      from: e.from,
+      to,
+      kind: e.kind,
+      action: { label: e.label, locator: e.locator, ...(input ? { input } : {}) },
+      result: { urlChanged: e.urlChanged, modalOpened: e.modalOpened, domChanged: e.domChanged, network: e.network },
+      status: e.status,
+      ...(e.note ? { note: e.note } : {}),
+      tree: false,
+      global: false,
+    });
+  }
+  return {
+    ...graph,
+    nodes,
+    edges,
+    stats: { ...graph.stats, pages: nodes.filter((n) => n.kind === "page").length, edges: edges.length, sections: new Set(nodes.map((x) => x.section)).size },
+  };
+}
+
 // ---------- exports ----------
 
 function mermaidLabel(s: string): string {
@@ -168,7 +235,10 @@ export function toMermaid(graph: SiteGraph, opts: { maxNodes?: number; maxCrossL
     lines.push(`  subgraph s${s++}["${mermaidLabel(section)}"]`);
     for (const nd of members) {
       const forms = nd.forms.length ? ` · ${nd.forms.length} form${nd.forms.length > 1 ? "s" : ""}` : "";
-      lines.push(`    ${alias.get(nd.id)}["${mermaidLabel(nd.title || nd.path)}<br/><small>${mermaidLabel(nd.path)}${forms}</small>"]`);
+      const text = `"${mermaidLabel(nd.title || nd.path)}<br/><small>${mermaidLabel(nd.path)}${forms}</small>"`;
+      // modal: stadium shape, state: hexagon, page: box
+      const shape = nd.kind === "modal" ? `([${text}])` : nd.kind === "state" ? `{{${text}}}` : `[${text}]`;
+      lines.push(`    ${alias.get(nd.id)}${shape}`);
     }
     lines.push("  end");
   }
@@ -177,6 +247,11 @@ export function toMermaid(graph: SiteGraph, opts: { maxNodes?: number; maxCrossL
     const a = alias.get(e.from);
     const b = alias.get(e.to);
     if (!a || !b || e.global) continue;
+    if (e.kind !== "link") {
+      // flows: explored click/submit transitions between different nodes, labelled with the action
+      if (e.status === "explored" && e.from !== e.to) lines.push(`  ${a} -. "${mermaidLabel((e.action?.label ?? e.kind).slice(0, 40))}" .-> ${b}`);
+      continue;
+    }
     if (e.tree) lines.push(`  ${a} --> ${b}`);
     else if (cross < maxCross) {
       lines.push(`  ${a} -.-> ${b}`);
@@ -210,11 +285,19 @@ export function toDot(graph: SiteGraph): string {
     lines.push(`  subgraph cluster_${c++} {`, `    label=${dotId(section)};`);
     for (const nd of members) {
       const label = `${nd.title || nd.path}\\n${nd.path}${nd.forms.length ? `\\n${nd.forms.length} form(s)` : ""}`;
-      lines.push(`    ${dotId(nd.id)} [label="${label.replace(/"/g, '\\"')}"${nd.status >= 400 ? ', color="red"' : ""}];`);
+      const shape = nd.kind === "modal" ? ", shape=component" : nd.kind === "state" ? ", shape=hexagon" : "";
+      lines.push(`    ${dotId(nd.id)} [label="${label.replace(/"/g, '\\"')}"${shape}${nd.status >= 400 ? ', color="red"' : ""}];`);
     }
     lines.push("  }");
   }
   for (const e of graph.edges) {
+    if (e.kind !== "link") {
+      const label = `${e.kind}: ${e.action?.label ?? e.action?.locator ?? ""}`.slice(0, 50);
+      const color = e.status === "skipped-dangerous" ? "#cc0000" : e.status === "explored" ? "#1f6feb" : "#999999";
+      const style = e.status === "explored" ? "dashed" : "dotted";
+      lines.push(`  ${dotId(e.from)} -> ${dotId(e.to)} [style=${style}, color="${color}", label=${dotId(e.status === "explored" ? label : `${label} (${e.status})`)}, fontsize=8];`);
+      continue;
+    }
     const style = e.tree ? "" : e.global ? ' [style=dotted, color="#bbbbbb"]' : " [style=dashed]";
     lines.push(`  ${dotId(e.from)} -> ${dotId(e.to)}${style};`);
   }
