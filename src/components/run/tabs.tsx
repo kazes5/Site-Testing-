@@ -1,16 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
-import type { SiteGraph, GraphNode } from "@/lib/map/graph";
+import type { SiteGraph } from "@/lib/map/graph";
 import type { ExtractData, FieldRecord } from "@/lib/extract/types";
 import type { Sitemap, SkippedUrl } from "@/lib/types";
 import type { LiveRun, LogLine } from "./useRunEvents";
 import { NewTab, StateEmpty, StateError, StateLoading } from "@/components/results/common";
 
 export { NewTab };
-
-const GraphView = dynamic(() => import("./GraphView"), { ssr: false, loading: () => <div className="graph-canvas" /> });
 
 export const fileUrl = (runId: string, rel: string) => `/api/runs/${runId}/files/${rel.split("/").map(encodeURIComponent).join("/")}`;
 
@@ -24,7 +21,7 @@ export function OverviewTab({ runId, live, graph, discover, children }: { runId:
   const errors = live.logs.filter((l) => l.level !== "info").length;
   const stats = [
     { label: "Pages mapped", value: live.pages.length },
-    { label: "Links between pages", value: graph.edges.filter((e) => !e.global).length },
+    { label: "Links between pages", value: graph.edges.filter((e) => !e.global && (e.kind ?? "link") === "link").length },
     { label: "Forms", value: extractedTotals.forms },
     { label: "Fields", value: extractedTotals.fields },
     { label: "Warnings & errors", value: errors },
@@ -71,82 +68,7 @@ export function OverviewTab({ runId, live, graph, discover, children }: { runId:
 
 // ---------- Map ----------
 
-function NodeDetails({ runId, node, graph }: { runId: string; node: GraphNode; graph: SiteGraph }) {
-  const from = node.discoveredFrom ? graph.nodes.find((n) => n.id === node.discoveredFrom) : null;
-  const fields = node.forms.reduce((a, f) => a + f.fields.length, 0) + node.looseFields.length;
-  return (
-    <section className="node-details" aria-label="Page details" aria-live="polite">
-      {node.screenshot && <img src={fileUrl(runId, node.screenshot)} alt={`Screenshot of ${node.title || node.path}`} />}
-      <h3>{node.title || node.path}</h3>
-      <a href={node.url} target="_blank" rel="noreferrer" className="mono-dim break">
-        {node.url}
-        <NewTab />
-      </a>
-      <dl>
-        <dt>Status</dt>
-        <dd className={node.status >= 400 || node.status === 0 ? "bad" : ""}>{node.status || "failed"}</dd>
-        <dt>Depth</dt>
-        <dd>{node.depth}</dd>
-        <dt>Template</dt>
-        <dd className="mono">{node.urlTemplate}</dd>
-        <dt>Found via</dt>
-        <dd>{node.foundVia.join(", ") || "—"}</dd>
-        <dt>First linked from</dt>
-        <dd>{from ? from.title || from.path : "—"}</dd>
-        <dt>Forms / fields</dt>
-        <dd>
-          {node.forms.length} / {fields}
-        </dd>
-        <dt>Links out</dt>
-        <dd>{graph.edges.filter((e) => e.from === node.id).length}</dd>
-      </dl>
-    </section>
-  );
-}
-
-export function MapTab({ runId, graph }: { runId: string; graph: SiteGraph }) {
-  const [showNav, setShowNav] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
-  const node = graph.nodes.find((n) => n.id === selected) ?? null;
-  const navCount = graph.edges.filter((e) => e.global).length;
-  if (graph.nodes.length === 0) return <StateEmpty>The map appears here as pages are discovered.</StateEmpty>;
-  return (
-    <div>
-      <div className="map-toolbar">
-        <span className="empty-hint">
-          {graph.nodes.length} pages · solid = how the crawler first found a page · dashed = other links
-        </span>
-        <label className="rx-select">
-          <span>Show details for page</span>
-          <select value={selected ?? ""} onChange={(e) => setSelected(e.target.value || null)}>
-            <option value="">(none)</option>
-            {[...graph.nodes]
-              .sort((a, b) => a.path.localeCompare(b.path))
-              .map((n) => (
-                <option key={n.id} value={n.id}>
-                  {n.path}
-                  {n.title ? ` — ${n.title}` : ""}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label className="inline-check">
-          <input type="checkbox" checked={showNav} onChange={(e) => setShowNav(e.target.checked)} /> Show navigation links ({navCount})
-        </label>
-      </div>
-      <div className="map-layout">
-        <GraphView graph={graph} showNavigation={showNav} selected={selected} onSelect={setSelected} />
-        {node ? (
-          <NodeDetails runId={runId} node={node} graph={graph} />
-        ) : (
-          <section className="node-details empty-hint" aria-label="Page details" aria-live="polite">
-            Click a page on the map, or choose one above, to see its details.
-          </section>
-        )}
-      </div>
-    </div>
-  );
-}
+export { MapTab } from "./MapTab";
 
 // ---------- Pages ----------
 
