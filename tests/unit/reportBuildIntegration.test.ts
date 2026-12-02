@@ -174,6 +174,7 @@ describe("report model from a Starter run on the fixture /qa/ section", () => {
     expect(skipped.some((d) => d.url.endsWith("/qa/logout"))).toBe(true);
     expect(skipped.some((d) => d.label === "Delete account" && d.url.endsWith("/qa/account"))).toBe(true);
     expect(model.siteMap.notCrawled.dangerous).toBeGreaterThanOrEqual(1);
+    expect(skipped.filter((d) => d.url.endsWith("/qa/logout"))).toEqual([expect.objectContaining({ label: "Sign out" })]); // crawl + link checker merged
   });
 
   it("has a rule catalog entry for every rule id the run emitted", () => {

@@ -93,8 +93,8 @@ export function aiPrompt(f: NarrativeFacts): string {
 export function cleanAiText(raw: string): string {
   return String(raw ?? "")
     .replace(/```[a-z]*\n?|```/gi, "")
-    .replace(/^\s*#+\s*/gm, "")
-    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/^\s*#+.*$/gm, "") // headings are dropped entirely
+    .replace(/\*\*([\s\S]+?)\*\*/g, "$1")
     .replace(/^\s*[-*]\s+/gm, "")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
