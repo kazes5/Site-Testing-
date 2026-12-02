@@ -33,6 +33,8 @@ export interface LiveRun {
   findings: Finding[];
   /** Latest report_ready for the current run attempt; null until one arrives, reset on Resume. */
   report: ReportStatus | null;
+  /** True once the hook has looked past the run's terminal status for report_ready at least once. */
+  reportChecked: boolean;
   /** True once the hook stopped waiting for report_ready (e.g. a run from before reports existed). */
   reportWaitOver: boolean;
   ended: boolean;
@@ -44,7 +46,7 @@ export const TERMINAL = ["completed", "completed_with_errors", "failed", "cancel
 /** Back-off between follow-up connections while waiting for report_ready (about 2 minutes in all). */
 const FOLLOW_DELAYS_MS = [500, 1000, 1500, 2000, 3000, 4000, 5000, 8000, 10000, 10000, 15000, 15000, 15000, 15000];
 
-const EMPTY: LiveRun = { run: null, pages: [], extracted: {}, logs: [], findings: [], report: null, reportWaitOver: false, ended: false, error: null };
+const EMPTY: LiveRun = { run: null, pages: [], extracted: {}, logs: [], findings: [], report: null, reportChecked: false, reportWaitOver: false, ended: false, error: null };
 
 function apply(state: LiveRun, e: RunEvent): LiveRun {
   const run = state.run ? { ...state.run } : null;
@@ -63,7 +65,7 @@ function apply(state: LiveRun, e: RunEvent): LiveRun {
       // A non-terminal status after a report means the run was resumed: that report is stale.
       return { ...state, run, report: TERMINAL.includes(e.status) ? state.report : null };
     case "report_ready":
-      return { ...state, report: { generatedAt: e.generatedAt, error: e.error, seq: e.seq, ts: e.ts } };
+      return { ...state, report: { generatedAt: e.generatedAt, error: e.error, seq: e.seq, ts: e.ts }, reportChecked: true };
     case "action_status":
       updateAction(e.actionId, (a) => {
         a.status = e.status;
@@ -184,7 +186,8 @@ export function useRunEvents(runId: string) {
         flush();
         terminal = true;
         refetch().then(() => {
-          setState((s) => ({ ...s, ended: true }));
+          // A follow-up stream that ended means everything after the terminal status was seen.
+          setState((s) => ({ ...s, ended: true, reportChecked: s.reportChecked || since > 0 }));
           waitForReport();
         });
       });

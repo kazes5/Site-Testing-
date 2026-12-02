@@ -119,6 +119,9 @@ function watch(page: Page, label: string) {
   page.on("pageerror", (e) => problems.push(`[${label}] page error: ${e.message}`));
 }
 
+/** Waits (up to 5 s) for the locator to be visible; false when it never shows. */
+const shows = (l: import("playwright").Locator) => l.waitFor({ timeout: 5000 }).then(() => true, () => false);
+
 async function noHScroll(page: Page, label: string) {
   const { sw, iw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
   ok(sw <= iw, `${label}: no horizontal scroll (scrollWidth ${sw}, innerWidth ${iw})`);
@@ -201,7 +204,7 @@ async function editionsAndDownloads(browser: Browser) {
     const name = (await links.nth(i).textContent())?.trim();
     ok(new URL(dl.url()).search === expected[i], `download "${name}" → ${new URL(dl.url()).pathname}${new URL(dl.url()).search} (${dl.suggestedFilename()})`);
   }
-  ok(calls.downloads.length === expected.length, `server saw ${calls.downloads.length} download requests`);
+  // (Browser downloads bypass context routes, so the URL is checked on the download event above.)
 
   // Regenerate → POST, then the model is fetched again.
   const before = calls.jsonGets;
@@ -230,7 +233,7 @@ async function brandingForm(browser: Browser) {
   await page.goto(reportUrl(), { waitUntil: "networkidle" });
   await waitDoc(page, "client");
 
-  const toggle = page.getByRole("button", { name: "Edit branding" });
+  const toggle = page.locator('button[aria-controls="rp-branding-panel"]');
   await toggle.focus();
   await page.keyboard.press("Enter");
   ok((await toggle.getAttribute("aria-expanded")) === "true", "Edit branding opens with Enter (aria-expanded=true)");
@@ -246,7 +249,7 @@ async function brandingForm(browser: Browser) {
   const describedBy = (await client.getAttribute("aria-describedby")) ?? "";
   ok(describedBy.split(" ").includes((await err.getAttribute("id")) ?? "-"), "error linked with aria-describedby");
   await page.getByLabel("Introduction").fill("y".repeat(1001));
-  ok(await page.locator(".field-error", { hasText: "limit is 1,000" }).isVisible(), "1,001-character intro rejected");
+  ok(await shows(page.locator(".field-error", { hasText: "limit is 1,000" })), "1,001-character intro rejected");
   await page.getByRole("button", { name: "Save branding" }).click();
   ok(calls.brandingPuts.length === 0, "invalid form is not sent");
   ok(await page.evaluate(() => document.activeElement?.getAttribute("aria-invalid") === "true" && (document.activeElement as HTMLInputElement).value.length === 201), "focus moves to the first invalid field");
@@ -257,12 +260,12 @@ async function brandingForm(browser: Browser) {
   // Logo checks.
   const logo = page.getByLabel("Logo");
   await logo.setInputFiles({ name: "logo.svg", mimeType: "image/svg+xml", buffer: SVG });
-  ok(await page.locator(".field-error", { hasText: "SVG logos aren't accepted" }).isVisible(), "SVG logo rejected");
+  ok(await shows(page.locator(".field-error", { hasText: "SVG logos aren't accepted" })), "SVG logo rejected");
   ok((await logo.getAttribute("aria-invalid")) === "true", "logo aria-invalid=true");
   await logo.setInputFiles({ name: "big.png", mimeType: "image/png", buffer: PNG_BIG });
-  ok(await page.locator(".field-error", { hasText: "the limit is 200 kB" }).isVisible(), `${Math.ceil(PNG_BIG.length / 1024)} kB PNG rejected`);
+  ok(await shows(page.locator(".field-error", { hasText: "the limit is 200 kB" })), `${Math.ceil(PNG_BIG.length / 1024)} kB PNG rejected`);
   await logo.setInputFiles({ name: "fake.png", mimeType: "image/png", buffer: GIF });
-  ok(await page.locator(".field-error", { hasText: "isn't a PNG or JPEG" }).isVisible(), "GIF renamed to .png rejected (content sniffed)");
+  ok(await shows(page.locator(".field-error", { hasText: "isn't a PNG or JPEG" })), "GIF renamed to .png rejected (content sniffed)");
   await page.getByRole("button", { name: "Save branding" }).click();
   ok(calls.brandingPuts.length === 0 && (await page.evaluate(() => document.activeElement?.getAttribute("type"))) === "file", "save blocked while the logo is invalid; focus on the file input");
   await logo.setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG_1x1 });

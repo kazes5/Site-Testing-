@@ -203,7 +203,7 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
     else setControlError(`Could not delete the run: ${res ? await errorOf(res) : "request failed"}`);
   }
 
-  const reportState = reportAvailability(run, live.report, live.reportWaitOver, now);
+  const reportState = reportAvailability(run, live, now);
   const failedTests = d?.testTotals.reduce((a, t) => a + t.failed, 0) ?? 0;
   const tabs: { id: Tab; label: string }[] = [
     { id: "overview", label: "Overview" },

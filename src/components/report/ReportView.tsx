@@ -103,7 +103,7 @@ export function ReportView({ runId, edition }: { runId: string; edition: Edition
   const [fixedFailure, setFixedFailure] = useState<number | null>(null);
   const brandingButton = useRef<HTMLButtonElement>(null);
 
-  const availability = run ? reportAvailability(run, live.report, live.reportWaitOver, mountedAt) : null;
+  const availability = run ? reportAvailability(run, live, mountedAt) : null;
   const failed = availability === "failed" && live.report?.seq !== fixedFailure;
   const shouldFetch = availability === "ready" || availability === "unknown" || (availability === "failed" && !failed);
 
