@@ -65,6 +65,11 @@ Or start both in the background with one command, and stop them again later:
 
 Logs go to `.run/app.log` and `.run/fixture.log`.
 
+**Non-functional checks:** pick the "Non-functional" preset (accessibility, performance,
+responsive, visual) and try it on `http://127.0.0.1:4400/qa/nf/`. The visual check compares
+each page with the previous run of the same site, so run it twice. Responsive checks use
+Chromium; to add Firefox and Safari's engine, run `npx playwright install firefox webkit` once.
+
 1. **Map a site:** New run → URL `http://127.0.0.1:4400/` → preset "Map only" → tick the
    permission box → Start run. Watch the map grow, then check Pages, Forms and Exports.
 2. **Starter tests:** URL `http://127.0.0.1:4400/qa/` → preset "Starter tests". The site has

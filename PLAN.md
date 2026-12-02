@@ -18,8 +18,8 @@
 | 2 | Starter tests: smoke, links, form validation, headers; AI plan → review → export suite → run suite; Settings | ✅ Done |
 | 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | ✅ Done |
 | 4 | Flows, logins and input robustness | ✅ Done (MVP) |
-| 5 | Non-functional: accessibility, performance, responsive & cross-browser, visual | ⏳ Next — ready to start (MVP level) |
-| 6 | Security: auth checks, injection & XSS, rate limits | ⏳ Planned |
+| 5 | Non-functional: accessibility, performance, responsive & cross-browser, visual | ✅ Done (MVP) |
+| 6 | Security: auth checks, injection & XSS, rate limits | ⏳ Next — ready to start |
 | 7 | Maintenance & polish: map diffing, compare view | ⏳ Planned |
 
 ### Verification on `main` (Site-Testing repository)
@@ -27,37 +27,42 @@
 | Suite | Result |
 |---|---|
 | Type check, production build | clean |
-| Unit tests (`npm run test:unit`) | 264 passed |
-| Acceptance tests (`npm run test:acceptance`) | 181 passed, 1 skipped (intrusive actions; none exist yet) |
-| End-to-end browser tests (`npm run test:e2e`) | 23 / 23 passed; the run fails if the test site records any data-changing or dangerous request |
-| Accessibility (axe) | 0 violations on every app page and dashboard tab (Phase 2 audit) and on both report editions (Phase 3); Phase 4 views not separately audited (MVP) |
+| Unit tests (`npm run test:unit`) | 292 passed |
+| Acceptance tests (`npm run test:acceptance`) | 187 passed, 1 skipped (intrusive actions; none exist yet) |
+| End-to-end browser tests (`npm run test:e2e`) | 24 / 24 passed; the run fails if the test site records any data-changing or dangerous request |
+| Accessibility (axe) | 0 violations on every app page and dashboard tab (Phase 2 audit) and on both report editions (Phase 3); Phase 5 tabs audited (no serious/critical); Phase 4 views not separately audited (MVP) |
 
 ### Actions
 
 | Status | Actions |
 |---|---|
-| ✅ Built | `discover`, `extract` (Phase 1) · `smoke`, `links`, `form-validation`, `headers`, `ai-plan`, `review`, `export-suite`, `run-suite` (Phase 2) · report built automatically after every run (Phase 3) · `flows`, `flow-tests`, `negative-paths`, `fuzz`, login sessions (Phase 4) |
-| ⏳ Phase 5 | `a11y`, `performance`, `responsive`, `visual` |
+| ✅ Built | `discover`, `extract` (Phase 1) · `smoke`, `links`, `form-validation`, `headers`, `ai-plan`, `review`, `export-suite`, `run-suite` (Phase 2) · report built automatically after every run (Phase 3) · `flows`, `flow-tests`, `negative-paths`, `fuzz`, login sessions (Phase 4) · `a11y`, `performance`, `responsive`, `visual` (Phase 5) |
 | ⏳ Phase 6 | `auth-checks`, `injection`, `rate-limits` |
 | ⏳ Phase 7 | `map-diff` |
 
 ### In progress now
 
-Nothing — Phase 4 closed on 2026-12-02. Phase 5 starts when you give the go-ahead (MVP level).
+Nothing — Phase 5 closed on 2026-12-02 (branch `phase5-non-functional`). Phase 6 starts when you give the go-ahead.
 
 ### Next up
 
-1. **Phase 5 (Non-functional)** at MVP level: `a11y` (axe per page + a simple keyboard pass), `performance` (in-crawl timings and Core Web Vitals; Lighthouse for a few pages), `responsive` (phone / tablet / desktop in Chromium, optionally Firefox and WebKit), `visual` (compare screenshots with a baseline run). Two developers + lead.
-2. **Known limits from Phase 4** (accepted for MVP):
+1. **Phase 6 (Security)**: `auth-checks`, `injection`, `rate-limits` (intrusive; permission and hostname confirmation required).
+2. **Known limits from Phase 5** (accepted for MVP):
+   - No Lighthouse: performance is measured in the page (TTFB, LCP, CLS, weight, requests); INP/TBT not measured.
+   - Firefox and WebKit run only when installed (`npx playwright install firefox webkit`); otherwise responsive uses Chromium and says so.
+   - The visual baseline is the latest earlier run of the same site with `visual` (or the `baselineRunId` option); there is no "mark as baseline" button.
+   - Not built: responsive replay of flows at each size; the "Esc closes dialogs" keyboard check.
+3. **Known limits from Phase 4** (accepted for MVP):
    - No scripted login or automatic re-login when a session expires mid-run; re-record the session.
    - Exported suites don't carry the login session, so exported flow tests on protected pages fail outside the app.
    - The map labels every node "anonymous" even on logged-in runs.
-3. **Small open items** (from Phase 3): trailing-slash redirects not recorded as `finalUrl`; screenshots repeated as data URIs in the technical HTML; `react-dom/server` loaded at runtime by the report renderer; `@anthropic-ai/sdk` upgrade deferred.
+4. **Small open items** (from Phase 3): trailing-slash redirects not recorded as `finalUrl`; screenshots repeated as data URIs in the technical HTML; `react-dom/server` loaded at runtime by the report renderer; `@anthropic-ai/sdk` upgrade deferred.
 
 ### Plan change log
 
 | Date | Change |
 |---|---|
+| 2026-12-02 | **Phase 5 done (MVP).** `a11y` (axe WCAG A/AA per page + keyboard pass), `performance` (TTFB, LCP, CLS, weight, requests; Core Web Vitals grades), `responsive` (phone/tablet/desktop in Chromium, plus Firefox/WebKit when installed), `visual` (pixelmatch against the latest earlier run, with masks); dashboard tabs and a Non-functional preset. Lighthouse deferred. Verified: unit 292, acceptance 187 + 1 skipped, e2e 24/24. Plan: `docs/superpowers/plans/2026-12-02-phase5-non-functional.md`. |
 | 2026-11-30 | v2 plan written: selectable actions, live progress, detailed reports. Catalog based on your list: mapping, functional, robustness, non-functional, security, maintenance. |
 | 2026-11-30 | Decisions: report for both audiences (two editions), local single-user tool, no staging (production-safe defaults), no Docker (ZAP deferred), Anthropic default. Intrusive tests and form submissions run when asked for per run, with the hostname confirmed. |
 | 2026-11-30 | Phase 0 done. Form-submission opt-in also needs the hostname (tightening). |
@@ -961,4 +966,25 @@ folder or report; no browser errors.
 
 **Two older tests updated** (export-suite ordering now includes the new test actions; Settings
 now has two form blocks).
+
+### Phase 5: Non-functional ✅ (MVP)
+
+Built inline from `docs/superpowers/plans/2026-12-02-phase5-non-functional.md` (one developer, TDD per task, one review of the whole branch at the end).
+
+| Area | What |
+|---|---|
+| Accessibility | `a11y` page collector: axe-core with WCAG 2.1 A/AA tags (AAA optional) on every crawled page, plus a keyboard pass (Tab through the page; flags controls never reached, focus with no visible indicator, and focus that stays on one element). Findings per rule across pages (`a11y:<axe rule>`, `a11y:keyboard-unreachable`, `a11y:focus-not-visible`, `a11y:focus-trap`). |
+| Performance | `performance` page collector: Navigation/Resource Timing plus LCP and CLS from PerformanceObserver; graded good / needs work / poor with the Core Web Vitals thresholds (LCP 2.5/4 s, CLS 0.1/0.25, TTFB 0.8/1.8 s, weight 2/5 MB, requests 80/150). |
+| Responsive | `responsive` site action: up to N pages at 390×844, 768×1024 and 1366×768 in every installed browser; horizontal overflow (with the widest elements), browser-only script errors, load failures, and a screenshot per cell. |
+| Visual | `visual` page collector: masked full-page screenshot per page, compared with the same page in the baseline run via pixelmatch (threshold and max-diff options); different heights are compared on the shared area and flagged as size changes; the first run creates the baseline. |
+| UI | Tabs for the four actions (tables, screenshot grid, baseline/current/diff), a "Non-functional" preset, the four entries removed from the "planned" list. |
+| Fixture | `/qa/nf/` (not linked from `/qa/`): accessibility problems, a clean control page, a slow and heavy page, a too-wide page, and a page whose colour can be switched between runs (`setVisualVariant`). |
+
+**Bug found by the manual check in the app:** axe failed on every page inside the Next.js
+server ("exports is not defined") because webpack had bundled the axe source that gets injected
+into pages; unit and acceptance tests run without the bundler and passed. `axe-core` and
+`@axe-core/playwright` are now webpack externals, and the e2e test checks the a11y results.
+
+**One older test updated** (the rule catalog's "unknown id" example was `a11y:color-contrast`,
+which is now a known rule).
 
