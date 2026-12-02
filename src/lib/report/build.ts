@@ -117,9 +117,13 @@ export async function buildReport(runDir: string, opts: BuildReportOptions = {})
     const r = results.get(a.id);
     if (!r) continue;
     for (const sev of SEVERITIES) findingCounts[sev] += r.summary.findingCounts[sev] ?? 0;
-    tests.passed += r.summary.tests?.passed ?? 0;
-    tests.failed += r.summary.tests?.failed ?? 0;
-    tests.skipped += r.summary.tests?.skipped ?? 0;
+    // run-suite re-executes the exported copies of the other actions' tests; counting it
+    // too would double every test. Its own numbers are shown in its section.
+    if (a.id !== "run-suite") {
+      tests.passed += r.summary.tests?.passed ?? 0;
+      tests.failed += r.summary.tests?.failed ?? 0;
+      tests.skipped += r.summary.tests?.skipped ?? 0;
+    }
     for (const f of r.findings) findings.push({ ...f, actionId: f.actionId || a.id });
   }
 

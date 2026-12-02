@@ -13,7 +13,6 @@ import { readRunState } from "@/lib/runs/runStore";
 import type { RunState } from "@/lib/runs/types";
 import { generateReport, readReport } from "@/lib/report";
 import { buildReport } from "@/lib/report/build";
-import { ISSUE_WEIGHT } from "@/lib/report/model/issues";
 import { RULES } from "@/lib/report/rules";
 import type { ReportModel } from "@/lib/report/types";
 import type { Sitemap } from "@/lib/types";
@@ -97,13 +96,18 @@ describe("report model from a Starter run on the fixture /qa/ section", () => {
     expect(expected.failed).toBeGreaterThan(0); // the fixture has broken pages and a form without validation
   });
 
-  it("ranks at most 10 top issues by severity weight × pages affected", () => {
+  it("ranks at most 10 top issues by severity, then pages affected", () => {
     const top = model.summary.topIssues;
     expect(top.length).toBeGreaterThan(0);
     expect(top.length).toBeLessThanOrEqual(10);
     expect(top.map((i) => i.rank)).toEqual(top.map((_, i) => i + 1));
-    const scores = top.map((i) => ISSUE_WEIGHT[i.severity] * i.pages);
-    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    const order = ["critical", "serious", "moderate", "minor"];
+    for (let k = 1; k < top.length; k++) {
+      const a = order.indexOf(top[k - 1].severity);
+      const b = order.indexOf(top[k].severity);
+      expect(a <= b, `${top[k - 1].ruleId} before ${top[k].ruleId}`).toBe(true);
+      if (a === b) expect(top[k - 1].pages).toBeGreaterThanOrEqual(top[k].pages);
+    }
     expect(new Set(top.map((i) => i.ruleId)).size).toBe(top.length);
     for (const i of top) {
       const fs_ = allFindings().filter((f) => f.ruleId === i.ruleId);

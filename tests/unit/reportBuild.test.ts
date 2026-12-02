@@ -246,7 +246,7 @@ describe("top issues", () => {
     finding(ruleId.split(":")[0], { ruleId, severity, title: ruleId, description: "", recommendation: "", pageId, ...(occurrences ? { occurrences } : {}) });
   const pagesOf = (x: Finding) => ({ pageIds: x.pageId ? [x.pageId] : [], count: Math.max(1, x.occurrences ?? 1) });
 
-  it("ranks by severity weight × pages affected, merges a rule across findings, skips info, keeps 10", () => {
+  it("ranks by severity, then pages affected; merges a rule across findings, skips info, keeps 10", () => {
     const findings = [
       f("smoke:http-error", "serious", "a"), // 3 × 1
       f("headers:missing-nosniff", "minor", "a", 8), // 1 × 8
@@ -258,15 +258,17 @@ describe("top issues", () => {
     ];
     const top = rankTopIssues(findings, pagesOf);
     expect(top).toHaveLength(10);
+    // serious issues first (more pages first), then minor ones; a minor issue on 8 pages
+    // never outranks a serious one
     expect(top.slice(0, 3).map((i) => [i.ruleId, i.pages])).toEqual([
-      ["headers:missing-nosniff", 8],
       ["links:broken", 2],
       ["smoke:http-error", 1],
+      ["headers:missing-nosniff", 8],
     ]);
-    expect(top[1].occurrences).toBe(3);
+    expect(top[0].occurrences).toBe(3);
     expect(top.some((i) => i.severity === "info")).toBe(false);
     expect(top.map((i) => i.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(top[1].plainTitle).toBe(RULES["links:broken"].plainTitle);
+    expect(top[0].plainTitle).toBe(RULES["links:broken"].plainTitle);
     expect(top[3].plainTitle).toBe("Rule 0"); // unknown rule: readable fallback
   });
 });
@@ -277,8 +279,10 @@ describe("buildReport: the sample results (every Phase 2 action)", () => {
     const m = await build(dir);
     const all = Object.values(sampleResults);
     for (const s of SEVERITIES) expect(m.summary.findingCounts[s]).toBe(all.reduce((a, r) => a + r.summary.findingCounts[s], 0));
-    expect(m.summary.tests.passed).toBe(all.reduce((a, r) => a + (r.summary.tests?.passed ?? 0), 0));
-    expect(m.summary.tests.failed).toBe(all.reduce((a, r) => a + (r.summary.tests?.failed ?? 0), 0));
+    // run-suite re-runs the exported copies of the other tests, so it is not counted again
+    const counted = Object.entries(sampleResults).filter(([id]) => id !== "run-suite").map(([, r]) => r);
+    expect(m.summary.tests.passed).toBe(counted.reduce((a, r) => a + (r.summary.tests?.passed ?? 0), 0));
+    expect(m.summary.tests.failed).toBe(counted.reduce((a, r) => a + (r.summary.tests?.failed ?? 0), 0));
     expect(m.sections.map((s) => s.actionId)).toEqual(["discover", "extract", "smoke", "links", "form-validation", "headers", "ai-plan", "review", "export-suite", "run-suite"]);
     expect(m.summary.topIssues.length).toBeLessThanOrEqual(10);
     // (The sample data uses invented rule ids such as smoke:http-5xx; they get readable fallback titles.)

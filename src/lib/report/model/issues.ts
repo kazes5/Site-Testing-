@@ -1,6 +1,7 @@
 // Findings grouped by rule (section findings) and the ranked top issues of the executive
-// summary: severity weight (critical 5, serious 3, moderate 2, minor 1, info 0) × pages
-// affected, at most 10. Every text comes from the rule catalog, falling back to the finding.
+// summary: ranked by severity first (critical > serious > moderate > minor; info excluded),
+// then pages affected, then occurrences; at most 10. (Severity × pages let minor issues present
+// on every page outrank serious problems on a few pages.) Every text comes from the rule catalog, falling back to the finding.
 import type { Finding, Severity } from "../../actions/types";
 import { ruleInfo } from "../rules";
 import type { ReportAffected, ReportFindingGroup, ReportIssue } from "../types";
@@ -72,7 +73,7 @@ interface RankedIssue extends Omit<ReportIssue, "rank"> {
   score: number;
 }
 
-/** Top issues across every action: one per rule, ranked by weight × pages affected. */
+/** Top issues across every action: one per rule, ranked by severity, then pages affected. */
 export function rankTopIssues(findings: Finding[], pagesOf: (f: Finding) => FindingPages): ReportIssue[] {
   const ranked: RankedIssue[] = [];
   for (const [ruleId, list] of byRule(findings)) {
@@ -103,8 +104,8 @@ export function rankTopIssues(findings: Finding[], pagesOf: (f: Finding) => Find
   }
   ranked.sort(
     (a, b) =>
-      b.score - a.score ||
       SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
+      b.pages - a.pages ||
       b.occurrences - a.occurrences ||
       a.ruleId.localeCompare(b.ruleId)
   );
