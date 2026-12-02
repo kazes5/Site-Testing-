@@ -20,7 +20,7 @@ import { redactDeep, redactUrl } from "../safety/redact";
 import pkg from "../../../package.json";
 import type { ReportActionMeta, ReportModel } from "./types";
 import { actionCategory, catalogEntry, catalogIndex, KNOWN_LIMITS } from "./model/catalog";
-import { rankTopIssues } from "./model/issues";
+import { rankTopIssues, SEVERITY_RANK } from "./model/issues";
 import { loadRunInputs, RunInputs } from "./model/load";
 import { buildNarrative, NarrativeFacts } from "./model/narrative";
 import { findingPagesResolver } from "./model/pages";
@@ -86,7 +86,7 @@ function methodology(inputs: RunInputs, actions: ActionState[]): ReportModel["me
     const notCrawled = sitemap.skippedCount ?? sitemap.skipped?.length ?? 0;
     limits.push(
       `The crawl was limited to ${plural(s.maxPages, "page")} and a link depth of ${s.maxDepth}${
-        notCrawled ? `; ${plural(notCrawled, "more address", "more addresses")} were found but not crawled (limits, filters, robots.txt or the dangerous-action list)` : ""
+        notCrawled ? `; ${plural(notCrawled, "more address", "more addresses")} ${notCrawled === 1 ? "was" : "were"} found but not crawled (limits, filters, robots.txt or the dangerous-action list)` : ""
       }.${s.respectRobots ? " Addresses disallowed by robots.txt were not crawled." : ""}`
     );
   }
@@ -153,7 +153,8 @@ export async function buildReport(runDir: string, opts: BuildReportOptions = {})
     failedChecks: actions.filter((a) => NOT_COMPLETED.has(a.status)).map((a) => a.label),
     tests,
     findingCounts,
-    topIssues: topIssues.map((i) => i.plainTitle),
+    // The narrative names the most severe of the ranked issues first (ties keep the ranking).
+    topIssues: [...topIssues].sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.rank - b.rank).map((i) => i.plainTitle),
     scores: scores.filter((s) => s.score !== null).map((s) => ({ category: s.category, score: s.score as number })),
     readOnlyForms: state.safety?.interactiveMode === "read-only" && actions.some((a) => a.risk === "interactive" && results.has(a.id)),
     productionNotice: !!notice,

@@ -26,12 +26,15 @@ function dangerousSkipped(inputs: RunInputs): ReportSiteMap["dangerousSkipped"] 
   for (const p of Object.values(extract?.pages ?? {})) for (const f of p.forms ?? []) if (f.submit?.locator) pageOfSubmit.set(f.submit.locator, p.url);
 
   const out: ReportSiteMap["dangerousSkipped"] = [];
-  const seen = new Set<string>();
+  // The same link is often reported twice (the crawl with its label, the link checker
+  // without): one entry per address + matched term, keeping the label when either has one.
   const add = (url: string, label: string | null, matched: string) => {
     const entry = { url: safeUrl(url) ?? url, label: label ? redactText(label, 200) : null, matched: redactText(matched, 200) };
-    const key = `${entry.url}|${entry.label ?? ""}|${entry.matched}`;
-    if (seen.has(key)) return;
-    seen.add(key);
+    const same = out.find((o) => o.url === entry.url && o.matched === entry.matched && (o.label === null || entry.label === null || o.label === entry.label));
+    if (same) {
+      same.label ??= entry.label;
+      return;
+    }
     out.push(entry);
   };
   for (const e of inputs.events) {
