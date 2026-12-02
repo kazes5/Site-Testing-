@@ -45,7 +45,7 @@ The run is the Phase 2 Starter preset (§3 below): 6 actions, all `succeeded`, r
 | `summary.narrative` | `source: "template"` (the tests run without API keys), no rule ids |
 | `sections` | one per action of the run **in catalog order** (`createRegistry().list()`: discover, extract, smoke, links, form-validation, headers); status/label = run state; `method` text; metrics for the test actions; `tests` == the action's `summary.tests`; finding groups == exactly the action's rule ids, every catalog text field filled; visuals' files exist; form-validation has a table visual |
 | `RULES` | an entry for every rule id the run emitted |
-| `siteMap` | `pages` 12, `rows` = sitemap page ids, `/qa/missing` 404, `/qa/server-error` 500, `sources.sitemap` 0, `dangerousSkipped` lists `/qa/logout` (label "Sign out" when set), `notCrawled.dangerous` ≥ 1, `graphImage` → a PNG under `report/` |
+| `siteMap` | `pages` 12, `rows` = sitemap page ids, `/qa/missing` 404, `/qa/server-error` 500, `sources.sitemap` 0, `dangerousSkipped` lists the crawl skip `/qa/logout` (label "Sign out" when set) and the form skipped by form-validation ("Delete account"), `notCrawled.dangerous` ≥ 1, `graphImage` → a PNG under `report/` |
 | `pages` (appendix) | one per crawled page (statuses match); a finding is listed on **every page it affects** (per-page counts may add up to more than the findings total; the grouped missing-CSP finding appears on several pages); every finding that names a `pageId` is listed on that page; `siteMap.rows[i].findings` == that page's `findings.length`; `/qa/signup` form `signup` (POST, ≥ 5 fields, a required password field, no values); `/qa/account` lists `delete-account` |
 | `methodology` | a text per action of the run; ≥ 3 limits including the §6 known limits (real data / hidden states …) and the guard caveat |
 | `branding` | null until set |
@@ -55,7 +55,7 @@ The run is the Phase 2 Starter preset (§3 below): 6 actions, all `succeeded`, r
 | Content | Client edition (HTML markup without `<style>`, and PDF text) | Technical edition |
 |---|---|---|
 | Rule ids (every rule id in the results, e.g. `links:broken`) | **never** | every one |
-| Locators recorded by actions (`#signup-nv`, `cookie:sid`, `role=…[name=…]`, `… >> …`) | **never** | every one |
+| Locators recorded by actions (`#signup-nv`, `cookie:sid`, Playwright `role=<role>[name=…]`, `… >> …`) | **never** (ARIA attributes such as `role="img"` / `role="region"` are fine: the check matches locator syntax, not a bare `role=`) | every one |
 | Request lines (`GET http…`, `POST /…`) | **never** | shown (redacted) for findings with `evidence.request` (checked with a planted request) |
 | Stack frames (`at fn (http://…:12:3)`) | **never** | allowed |
 | Plain titles of every finding group and top issue | yes | technical titles |

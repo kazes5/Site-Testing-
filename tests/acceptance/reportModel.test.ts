@@ -283,6 +283,8 @@ describe("site map and per-page appendix", () => {
     expect(logout, JSON.stringify(M().siteMap.dangerousSkipped)).toBeTruthy();
     if (logout!.label !== null) expect(logout!.label).toMatch(/sign out/i);
     expect(logout!.matched.length).toBeGreaterThan(0);
+    // …and the dangerous form form-validation skipped ("Delete account") is listed too (lead decision)
+    expect(M().siteMap.dangerousSkipped.some((d) => /delete account/i.test(d.label ?? "")), JSON.stringify(M().siteMap.dangerousSkipped)).toBe(true);
     expect(M().siteMap.notCrawled.dangerous ?? 0).toBeGreaterThanOrEqual(1);
     expect(M().siteMap.rows.some((r) => pathOf(r.url) === "/qa/logout")).toBe(false);
   });
