@@ -1,5 +1,5 @@
 import type { Page, Response } from "playwright";
-import { CHECKED_HEADERS, evaluatePage, HeaderViolation, parseSetCookie, RULE_TEXT } from "../../checks/headers";
+import { CHECKED_HEADERS, evaluatePage, gradeHeaders, HeaderViolation, parseSetCookie, RULE_TEXT } from "../../checks/headers";
 import { redactUrl } from "../../safety/redact";
 import type { HeaderCheckPage, HeadersData } from "../results";
 import type { ActionDefinition, Severity } from "../types";
@@ -66,7 +66,8 @@ export const headersAction: ActionDefinition<Record<string, never>, HeadersData>
           .flatMap((h) => h.value.split("\n")) // some stacks fold several cookies into one value
           .map(parseSetCookie)
           .filter((c): c is NonNullable<typeof c> => !!c);
-        pages.push({ pageId: pc.pageId, url: redactUrl(res.url()), https: res.url().startsWith("https:"), headers, cookies });
+        const https = res.url().startsWith("https:");
+        pages.push({ pageId: pc.pageId, url: redactUrl(res.url()), https, headers, cookies, grades: gradeHeaders({ https, headers }) });
       },
 
       finalize() {

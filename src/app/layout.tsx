@@ -2,6 +2,7 @@ import "./globals.css";
 import Link from "next/link";
 import type { Viewport } from "next";
 import NavLinks from "./nav-links";
+import ThemeToggle, { THEME_INIT_SCRIPT } from "./theme-toggle";
 
 export const metadata = {
   title: "Site Explorer",
@@ -20,7 +21,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning: the head script may set data-theme on <html> before React hydrates.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Applies the stored theme before first paint (no flash). See theme-toggle.tsx. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <a className="skip-link" href="#main">
           Skip to content
@@ -32,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <nav aria-label="Main">
             <NavLinks />
           </nav>
+          <ThemeToggle />
         </header>
         <main id="main" tabIndex={-1}>
           {children}

@@ -1,0 +1,39 @@
+Theme toggle check against http://localhost:3201 (2026-12-02)
+ok   [OS light] default choice is System
+ok   [OS light] no data-theme by default
+ok   [OS light] follows the OS (rgb(246, 246, 243))
+ok   [OS light] axe on the top bar, system theme: 0 violations
+ok   [OS light] choosing dark sets data-theme="dark"
+ok   [OS light] choice stored in localStorage
+ok   [OS light] background switches to rgb(18, 20, 23)
+ok   [OS light] axe on the top bar, dark theme: 0 violations
+ok   [OS light] reload /runs: first frame already dark (data-theme=dark, bg=rgb(18, 20, 23))
+ok   [OS light] reload /runs: control shows dark
+ok   [OS light] reload /: first frame already dark (data-theme=dark, bg=rgb(18, 20, 23))
+ok   [OS light] reload /: control shows dark
+ok   [OS light] reload /settings: first frame already dark (data-theme=dark, bg=rgb(18, 20, 23))
+ok   [OS light] reload /settings: control shows dark
+ok   [OS light] with all app JS blocked the stored dark theme is still applied (head script)
+ok   [OS light] System clears data-theme and the stored value
+ok   [OS light] after System + reload, first frame follows the OS (rgb(246, 246, 243))
+ok   [OS light] with localStorage throwing, the toggle still applies dark and no page error (none)
+ok   [OS dark] default choice is System
+ok   [OS dark] no data-theme by default
+ok   [OS dark] follows the OS (rgb(18, 20, 23))
+ok   [OS dark] axe on the top bar, system theme: 0 violations
+ok   [OS dark] choosing light sets data-theme="light"
+ok   [OS dark] choice stored in localStorage
+ok   [OS dark] background switches to rgb(246, 246, 243)
+ok   [OS dark] axe on the top bar, light theme: 0 violations
+ok   [OS dark] reload /runs: first frame already light (data-theme=light, bg=rgb(246, 246, 243))
+ok   [OS dark] reload /runs: control shows light
+ok   [OS dark] reload /: first frame already light (data-theme=light, bg=rgb(246, 246, 243))
+ok   [OS dark] reload /: control shows light
+ok   [OS dark] reload /settings: first frame already light (data-theme=light, bg=rgb(246, 246, 243))
+ok   [OS dark] reload /settings: control shows light
+ok   [OS dark] with all app JS blocked the stored light theme is still applied (head script)
+ok   [OS dark] System clears data-theme and the stored value
+ok   [OS dark] after System + reload, first frame follows the OS (rgb(18, 20, 23))
+ok   [OS dark] with localStorage throwing, the toggle still applies light and no page error (none)
+ok   390px: overflowX=0, select height=24
+failures: 0

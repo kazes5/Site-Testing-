@@ -9,7 +9,8 @@ import { RunManager } from "@/lib/runs/runManager";
 import { readRunState } from "@/lib/runs/runStore";
 import type { LinksData } from "@/lib/actions/results";
 import type { Finding } from "@/lib/actions/types";
-import { checkUrl, hasHttpsDowngrade, isFragmentOnly, normalizeLink, runPool } from "@/lib/checks/links";
+import { checkUrl, hasHttpsDowngrade, isFragmentOnly, loadedWithoutRedirect, normalizeLink, runPool } from "@/lib/checks/links";
+import type { Sitemap } from "@/lib/types";
 import { startFixtureSite, FixtureSite } from "../fixtures/site";
 import { useTempDataDir } from "./helpers";
 
@@ -87,6 +88,24 @@ describe("links on the fixture /qa/ section (checkExternal: true)", () => {
     expect(link("/qa/target")).toMatchObject({ status: 200, ok: true, checkedWith: "crawl" });
     expect(run.result.data.broken).toBe(3);
     expect(run.result.findings.filter((x) => x.ruleId === "links:https-downgrade")).toEqual([]);
+  });
+
+  it("skips the HEAD probe only for crawled pages that loaded with 2xx and no redirect", () => {
+    const sitemap: Sitemap = JSON.parse(fs.readFileSync(path.join(process.env.SE_DATA_DIR!, "runs", run.state.runId, "sitemap.json"), "utf-8"));
+    const pathOf = (u: string) => new URL(u).pathname;
+    const old = sitemap.pages.find((p) => pathOf(p.url) === "/qa/old")!;
+    expect(old.finalUrl).toBe(new URL("/qa/target", site.url).toString()); // the crawler recorded the redirect
+    const probes = site.requests.filter((r) => r.startsWith("HEAD "));
+    const direct = sitemap.pages.filter((p) => !p.finalUrl && p.status >= 200 && p.status < 300);
+    expect(direct.length).toBeGreaterThanOrEqual(6);
+    for (const p of direct) {
+      const l = run.result.data.links.find((x) => x.url === p.url);
+      if (l) expect(l).toMatchObject({ checkedWith: "crawl", status: p.status, ok: true, redirectChain: [], finalUrl: p.url });
+    }
+    // The only probes on the site: the redirected crawled page, followed hop by hop (the
+    // chain matters). /qa/target is requested as the chain's last hop, not as a link of its own;
+    // error pages come from the crawl and are never re-requested.
+    expect([...probes].sort()).toEqual(["HEAD /qa/old", "HEAD /qa/older", "HEAD /qa/target"]);
   });
 
   it("never requests a dangerous URL itself and reports progress", () => {
@@ -189,6 +208,16 @@ describe("link check helpers", () => {
     expect(normalizeLink("javascript:void(0)", "http://h.test/")).toBeNull();
     expect(isFragmentOnly("http://h.test/p#top", "http://h.test/p")).toBe(true);
     expect(isFragmentOnly("http://h.test/q#top", "http://h.test/p")).toBe(false);
+  });
+
+  it("trusts the crawl only for 2xx pages that did not redirect", () => {
+    expect(loadedWithoutRedirect({ url: "http://h.test/a", status: 200 })).toBe(true);
+    expect(loadedWithoutRedirect({ url: "http://h.test/a", finalUrl: "http://h.test/a/#top", status: 200 })).toBe(true); // same after normalisation
+    expect(loadedWithoutRedirect({ url: "http://h.test/a", finalUrl: "http://h.test/b", status: 200 })).toBe(false);
+    expect(loadedWithoutRedirect({ url: "http://h.test/a", finalUrl: "https://h.test/a", status: 200 })).toBe(false); // scheme change is a redirect
+    expect(loadedWithoutRedirect({ url: "http://h.test/a", status: 0 })).toBe(false); // no response recorded
+    expect(loadedWithoutRedirect({ url: "http://h.test/a", status: 304 })).toBe(false);
+    expect(loadedWithoutRedirect({ url: "http://h.test/a", status: 404 })).toBe(false);
   });
 
   it("runs at most one request per exclusive key at a time", async () => {

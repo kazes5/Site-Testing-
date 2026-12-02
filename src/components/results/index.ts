@@ -4,7 +4,7 @@ export { FindingsTable } from "./FindingsTable";
 export { TestsView } from "./TestsView";
 export { SmokeView } from "./SmokeView";
 export { LinksView } from "./LinksView";
-export { HeadersView, gradeHeader } from "./HeadersView";
+export { HeadersView, gradeHeader, headerVerdict } from "./HeadersView";
 export { FormValidationView, ModeBanner } from "./FormValidationView";
 export { SuiteView } from "./SuiteView";
 export { ReviewView, PlanTable, postReview, type SubmitPlan } from "./ReviewView";

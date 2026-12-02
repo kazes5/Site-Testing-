@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ActionState } from "@/lib/runs/types";
-import type { ActionResult } from "@/components/results/types";
+import type { ActionResultResponse } from "@/lib/actions/results";
 
 export interface ResultSlot {
   status: "loading" | "ready" | "error";
-  result?: ActionResult;
+  result?: ActionResultResponse;
   error?: string;
 }
 
@@ -31,7 +31,7 @@ export function useActionResults(runId: string, actions: ActionState[] | undefin
             const body = await r.json().catch(() => ({}));
             throw new Error(body?.error ?? `HTTP ${r.status}`);
           }
-          return r.json() as Promise<ActionResult>;
+          return r.json() as Promise<ActionResultResponse>;
         })
         .then((result) => setSlots((s) => ({ ...s, [id]: { status: "ready", result } })))
         .catch((err: unknown) => {
