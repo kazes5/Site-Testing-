@@ -47,6 +47,10 @@ test("axe: no serious/critical violations on the Phase 5 tabs (accessibility, pe
   await waitForRun(request, await createRun(request, nf)); // baseline
   const runId = await createRun(request, nf); // the unmasked clock on /qa/nf/changing differs (any pixel counts) → baseline/current/diff render
   await waitForRun(request, runId);
+  // The actions themselves must work inside the Next.js server bundle (axe injected into pages).
+  const a11y = await (await request.get(`/api/runs/${runId}/actions/a11y`)).json();
+  expect(a11y.data.pages.filter((p: { error?: string }) => p.error).map((p: { url: string; error: string }) => `${p.url}: ${p.error}`)).toEqual([]);
+  expect(a11y.findings.map((f: { ruleId: string }) => f.ruleId)).toEqual(expect.arrayContaining(["a11y:image-alt", "a11y:label", "a11y:keyboard-unreachable"]));
   await page.goto(`/runs/${runId}`);
   await expect(page.locator(".pill").first()).toBeVisible();
   const problems: string[] = [];

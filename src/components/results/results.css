@@ -194,7 +194,8 @@ dialog.rx-dialog::backdrop { background: color-mix(in srgb, var(--code-bg) 55%, 
 .rx-saved { color: var(--ok); font-family: var(--font-mono); font-size: var(--text-sm); }
 
 /* ---------- Phase 5 non-functional views ---------- */
-.rx-note { margin: var(--space-1_5) 0; }
+.rx-note { margin: var(--space-1_5) 0; font-size: var(--text-sm); }
+.rx-resp-cell .detail-label, .rx-vis-fig .detail-label { font-size: var(--text-sm); margin: 0 0 var(--space-1); }
 .rx-grade { white-space: nowrap; }
 .rx-grade-poor { font-weight: 700; }
 .rx-grade-needs-improvement { font-weight: 600; }

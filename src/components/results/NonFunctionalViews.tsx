@@ -135,7 +135,7 @@ export function ResponsiveView({ runId, data }: { runId: string; data: Responsiv
       </div>
       {data.skippedBrowsers.length > 0 && (
         <p className="rx-note">
-          Skipped: {data.skippedBrowsers.map((s) => `${s.browser} (${s.reason})`).join("; ")}.
+          Skipped: {data.skippedBrowsers.map((s) => s.reason).join("; ")}.
         </p>
       )}
       {pages.map(([pageId, url]) => (
