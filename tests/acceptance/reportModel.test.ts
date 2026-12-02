@@ -10,7 +10,7 @@ import { SEVERITIES, type Finding, type Severity } from "@/lib/actions/types";
 import { createRegistry } from "@/lib/runs";
 import type { ReportModel } from "@/lib/report/types";
 import { pathOf, QaEnv, QaRun, runQa, startQaEnv, STARTER_PRESET, withoutAiKeys } from "./helpers";
-import { SEVERITY_WEIGHT } from "./reportHelpers";
+import { SEVERITY_RANK } from "./reportHelpers";
 
 let env: QaEnv;
 let run: QaRun;
@@ -108,11 +108,12 @@ describe("summary matches the action results", () => {
     expect(Object.values(expected).reduce((a, b) => a + b, 0)).toBeGreaterThan(10);
   });
 
-  it("test totals == sum of the actions' summary.tests (and of their records)", () => {
+  it("test totals == sum of the actions' summary.tests except run-suite (and of their records)", () => {
+    // run-suite re-runs the exported tests: counting it would count them twice (lead decision)
     const sum = { passed: 0, failed: 0, skipped: 0 };
     const recs = { passed: 0, failed: 0, skipped: 0 };
     for (const a of run.state.actions) {
-      if (!run.hasResult(a.id)) continue;
+      if (!run.hasResult(a.id) || a.id === "run-suite") continue;
       const r = run.result<Partial<TestActionData>>(a.id);
       if (r.summary.tests) for (const k of ["passed", "failed", "skipped"] as const) sum[k] += r.summary.tests[k];
       for (const rec of r.data?.records ?? []) recs[rec.status]++;
@@ -123,14 +124,19 @@ describe("summary matches the action results", () => {
     expect(sum.failed).toBeGreaterThan(0); // smoke: console / 404 / 500 pages fail
   });
 
-  it("top issues: at most 10, ranked 1..n by severity weight × pages affected", () => {
+  it("top issues: at most 10, no info, ranked by severity, then pages affected, then occurrences", () => {
     const top = M().summary.topIssues;
     expect(top.length).toBeGreaterThan(0);
     expect(top.length).toBeLessThanOrEqual(10);
     expect(top.map((t) => t.rank)).toEqual(top.map((_, i) => i + 1));
-    const score = (t: { severity: string; pages: number }) => SEVERITY_WEIGHT[t.severity] * t.pages;
-    const scores = top.map(score);
-    expect(scores, top.map((t) => `${t.rank}. ${t.ruleId} ${t.severity}×${t.pages}`).join("\n")).toEqual([...scores].sort((a, b) => b - a));
+    expect(top.filter((t) => t.severity === "info").map((t) => t.ruleId), "info findings are not top issues").toEqual([]);
+    const listing = top.map((t) => `${t.rank}. ${t.ruleId} ${t.severity} pages=${t.pages} occ=${t.occurrences}`).join("\n");
+    for (let i = 1; i < top.length; i++) {
+      const a = top[i - 1];
+      const b = top[i];
+      const order = SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || b.pages - a.pages || b.occurrences - a.occurrences;
+      expect(order, `rank ${a.rank} before ${b.rank}:\n${listing}`).toBeLessThanOrEqual(0);
+    }
     expect(new Set(top.map((t) => `${t.ruleId}|${t.severity}`)).size, "one issue per rule (and severity)").toBe(top.length);
   });
 
@@ -155,17 +161,19 @@ describe("summary matches the action results", () => {
   it("no rule left out of the top issues outranks the last one included", () => {
     const top = M().summary.topIssues;
     const included = new Set(top.map((t) => t.ruleId));
-    const minIncluded = Math.min(...top.map((t) => SEVERITY_WEIGHT[t.severity] * t.pages));
+    const last = top[top.length - 1];
     const byRule = new Map<string, Finding[]>();
     for (const f of allFindings()) byRule.set(f.ruleId, [...(byRule.get(f.ruleId) ?? []), f]);
     const missing: string[] = [];
     for (const [rule, fs_] of byRule) {
       if (included.has(rule)) continue;
-      const weight = Math.max(...fs_.map((f) => SEVERITY_WEIGHT[f.severity]));
+      const rank = Math.min(...fs_.map((f) => SEVERITY_RANK[f.severity]));
+      if (rank === SEVERITY_RANK.info) continue; // info is never a top issue
       const pagesLowerBound = new Set(fs_.map((f) => f.pageId ?? f.url ?? "?")).size;
-      if (weight === 0) continue; // info findings carry no weight
-      if (top.length < 10) missing.push(`${rule} (weight ${weight}) is missing although only ${top.length} issues are listed`);
-      else if (weight * pagesLowerBound > minIncluded) missing.push(`${rule}: ${weight}×≥${pagesLowerBound} > ${minIncluded}`);
+      if (top.length < 10) missing.push(`${rule} (${fs_[0].severity}) is missing although only ${top.length} issues are listed`);
+      else if (rank < SEVERITY_RANK[last.severity]) missing.push(`${rule}: more severe than the last issue (${last.ruleId}, ${last.severity})`);
+      else if (rank === SEVERITY_RANK[last.severity] && pagesLowerBound > last.pages)
+        missing.push(`${rule}: same severity as ${last.ruleId} but ≥ ${pagesLowerBound} pages > ${last.pages}`);
     }
     expect(missing).toEqual([]);
   });
@@ -294,6 +302,17 @@ describe("site map and per-page appendix", () => {
       expect(p.status, p.pageId).toBe(rec.status);
       if (p.screenshot) expect(fs.existsSync(path.join(run.runDir, p.screenshot)), p.screenshot).toBe(true);
     }
+  });
+
+  it("site map rows: findings == that page's appendix findings (a finding counts on every page it affects)", () => {
+    for (const r of M().siteMap.rows) {
+      const page = M().pages.find((p) => p.pageId === r.pageId);
+      expect(page, r.pageId).toBeTruthy();
+      expect(r.findings, r.pageId).toBe(page!.findings.length);
+    }
+    // grouped findings (e.g. one missing-CSP finding for 11 pages) are listed on each affected page
+    const csp = M().pages.filter((p) => p.findings.some((f) => /csp|content-security/i.test(f.ruleId)));
+    expect(csp.length, "pages listing the missing-CSP finding").toBeGreaterThan(1);
   });
 
   it("appendix: every finding that names a page is listed on that page", () => {

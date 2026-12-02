@@ -556,5 +556,5 @@ export async function getReport(
   };
 }
 
-/** Weight of a severity in the top-issue ranking (brief: critical 5, serious 3, moderate 2, minor 1, info 0). */
-export const SEVERITY_WEIGHT: Record<string, number> = { critical: 5, serious: 3, moderate: 2, minor: 1, info: 0 };
+/** Top-issue ranking (lead decision): severity first (0 = most severe), then pages affected, then occurrences; info is never a top issue. */
+export const SEVERITY_RANK: Record<string, number> = { critical: 0, serious: 1, moderate: 2, minor: 3, info: 4 };
