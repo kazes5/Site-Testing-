@@ -1,4 +1,5 @@
 import type { ActionRegistry } from "../registry";
+import { a11yAction } from "./a11y";
 import { aiPlanAction } from "./ai-plan";
 import { discoverAction } from "./discover";
 import { exportSuiteAction } from "./export-suite";
@@ -26,6 +27,7 @@ export function registerBuiltinActions(registry: ActionRegistry): ActionRegistry
   registry.register(fuzzAction);
   registry.register(negativePathsAction);
   registry.register(headersAction);
+  registry.register(a11yAction);
   registry.register(aiPlanAction);
   registry.register(reviewAction);
   registry.register(exportSuiteAction);

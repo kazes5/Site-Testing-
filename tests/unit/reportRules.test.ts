@@ -90,7 +90,7 @@ describe("rule catalog", () => {
   });
 
   it("falls back to a readable entry for unknown ids", () => {
-    expect(ruleInfo("a11y:color-contrast")).toMatchObject({ id: "a11y:color-contrast", title: "Color contrast", plainTitle: "Color contrast", recommendation: "" });
+    expect(ruleInfo("a11y:landmark-one-main")).toMatchObject({ id: "a11y:landmark-one-main", title: "Landmark one main", plainTitle: "Landmark one main", recommendation: "" });
     expect(ruleInfo("links:broken")).toBe(RULES["links:broken"]);
   });
 });

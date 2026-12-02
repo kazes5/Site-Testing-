@@ -92,6 +92,14 @@ const ENTRIES: ActionCatalogEntry[] = [
       "The response headers of every crawled page were compared with widely recommended settings: https, Strict-Transport-Security, Content-Security-Policy (present and not trivially weak), X-Frame-Options or frame-ancestors, X-Content-Type-Options, Referrer-Policy, and the Secure, HttpOnly and SameSite flags of cookies (cookie names only; values are never recorded). This is a passive configuration review, not a penetration test.",
   },
   {
+    id: "a11y",
+    category: "Non-functional",
+    method:
+      "Checks every mapped page against automated accessibility rules (WCAG A and AA) and tries to use each page with the keyboard alone.",
+    methodology:
+      "While each page was loaded during the crawl, the axe-core rule engine checked it against WCAG 2.1 A and AA (AAA when enabled): contrast, labels, names of buttons, links and images, structure and similar rules. A keyboard pass then pressed Tab through the page and recorded which interactive elements received focus, whether the focus was visible, and whether it got stuck. Automated checks cover only part of WCAG; dialogs opened by clicking, and content behind logins not used for the run, were not checked.",
+  },
+  {
     id: "ai-plan",
     category: "Suite",
     method: "Asks an AI model to suggest test cases for each page from its screenshot, buttons, links and forms.",
