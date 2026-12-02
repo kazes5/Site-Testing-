@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CATEGORY_ORDER, CatalogAction, PLANNED, blockedActions, humanize, prerequisites } from "@/components/catalog";
+import type { AuthProfileMeta } from "@/lib/auth/types";
 
 type OptionValues = Record<string, Record<string, unknown>>;
 
@@ -23,12 +24,25 @@ const PRESETS: Preset[] = [
     description: "AI-suggested test cases, your review, then an exported Playwright suite and a run of it.",
     ids: () => ["discover", "ai-plan", "review", "export-suite", "run-suite"],
   },
+  {
+    label: "Functional + flows",
+    description: "Map the site, click through buttons, tabs and dialogs, replay the flows as tests and disturb them (back, reload, double-click, expired session).",
+    ids: () => ["discover", "extract", "flows", "flow-tests", "negative-paths"],
+  },
   { label: "Map only", description: "Discover pages and extract fields, buttons and forms.", ids: () => ["discover", "extract"] },
   {
     label: "Everything passive",
     description: "Every available action that only reads pages and doesn't pause for input.",
     // AI cases are only useful with the review gate, which pauses the run, so both stay out.
     ids: (actions) => actions.filter((a) => a.risk === "passive" && a.kind !== "gate" && a.id !== "ai-plan").map((a) => a.id),
+  },
+  {
+    label: "Everything",
+    description: "Every available passive and interactive action, flows and fuzzing included. Nothing intrusive, and no pause for review.",
+    ids: (actions) => [
+      ...actions.filter((a) => a.risk !== "intrusive" && a.kind !== "gate" && a.id !== "ai-plan").map((a) => a.id),
+      ...(actions.some((a) => a.id === "fuzz") ? [] : ["fuzz"]),
+    ],
   },
 ];
 
@@ -89,6 +103,19 @@ function hostOf(url: string): string {
   }
 }
 
+/** A hint when the chosen session has no cookies for the site being tested. */
+function authWarning(name: string, profiles: AuthProfileMeta[] | null, host: string): string | null {
+  if (!name || !profiles) return null;
+  const p = profiles.find((x) => x.name === name);
+  if (!p) return `The session “${name}” no longer exists; choose another or None.`;
+  if (host && !p.origins.some((o) => {
+    const h = hostOf(o);
+    return h === host || host.endsWith(`.${h}`) || h.endsWith(`.${host}`);
+  }))
+    return `“${name}” has no cookies for ${host} (it covers ${p.origins.map(hostOf).join(", ") || "no origins"}). The run will likely stay logged out.`;
+  return null;
+}
+
 function NewRun() {
   const router = useRouter();
   const params = useSearchParams();
@@ -112,6 +139,8 @@ function NewRun() {
   const errorRef = useRef<HTMLDivElement>(null);
   const [starting, setStarting] = useState(false);
   const [presetNote, setPresetNote] = useState<string | null>(null);
+  const [profiles, setProfiles] = useState<AuthProfileMeta[] | null>(null);
+  const [authProfile, setAuthProfile] = useState("");
 
   useEffect(() => {
     fetch("/api/actions")
@@ -120,6 +149,14 @@ function NewRun() {
         setActions(d.actions);
         setOptions(Object.fromEntries(d.actions.map((a: CatalogAction) => [a.id, { ...a.defaultOptions }])));
       });
+  }, []);
+
+  // Saved login sessions for the "Log in with" selector. A failure leaves just "None".
+  useEffect(() => {
+    fetch("/api/auth-profiles", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { profiles: [] }))
+      .then((d) => setProfiles(Array.isArray(d?.profiles) ? d.profiles : []))
+      .catch(() => setProfiles([]));
   }, []);
 
   // "Re-run" prefills from an earlier run. Opt-ins and the attestation are never copied:
@@ -142,6 +179,7 @@ function NewRun() {
         setDelayMs(run.settings.delayMs ?? 0);
         setRespectRobots(run.settings.respectRobots ?? true);
         setWatch(run.settings.headless === false);
+        setAuthProfile(run.settings.authProfile ?? "");
       });
   }, [from]);
 
@@ -218,6 +256,7 @@ function NewRun() {
         delayMs,
         respectRobots,
         headless: !watch,
+        authProfile: authProfile || null,
       },
       attestation: attested,
       optIns: { formSubmissions: allowSubmissions, intrusive: allowIntrusive },
@@ -259,6 +298,28 @@ function NewRun() {
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
+        </div>
+        <div className="field" style={{ marginTop: "var(--space-3)" }}>
+          <label htmlFor="auth-profile">Log in with</label>
+          <select id="auth-profile" value={authProfile} onChange={(e) => setAuthProfile(e.target.value)} aria-describedby="auth-profile-hint" style={{ maxWidth: 480 }}>
+            <option value="">None (anonymous)</option>
+            {(profiles ?? []).map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name} · {p.origins.map(hostOf).filter(Boolean).join(", ") || "no origins"}
+              </option>
+            ))}
+            {authProfile && profiles && !profiles.some((p) => p.name === authProfile) && <option value={authProfile}>{authProfile} (not found)</option>}
+          </select>
+          <span id="auth-profile-hint" className="field-hint">
+            {authWarning(authProfile, profiles, host) ??
+              (profiles && profiles.length === 0 ? (
+                <>
+                  No saved login sessions. Import or record one in <a href="/settings#login-sessions">Settings</a>.
+                </>
+              ) : (
+                "Every browser of the run uses this saved session (cookies and local storage)."
+              ))}
+          </span>
         </div>
       </section>
 
@@ -458,6 +519,7 @@ function NewRun() {
       <div className="start-bar">
         <span className="empty-hint">
           {chosen.length} action{chosen.length === 1 ? "" : "s"} · up to {maxPages} pages · {watch ? "visible browser" : "headless"}
+          {authProfile ? ` · logged in as ${authProfile}` : ""}
         </span>
         {missing.length > 0 && (
           <span id="start-hint" className="field-hint">

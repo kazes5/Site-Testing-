@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { HostLabel } from "@/lib/runs/types";
 import type { AppSettings } from "@/lib/safety/settings";
 import { StateError, StateLoading, TableScroll } from "@/components/results";
+import { LoginSessions } from "@/components/settings/LoginSessions";
 
 interface Row {
   key: number;
@@ -127,7 +128,7 @@ export default function SettingsPage() {
     <div className="app-shell">
       <div className="masthead">
         <h1>Settings</h1>
-        <span className="tag">host labels · dangerous-action terms</span>
+        <span className="tag">host labels · dangerous-action terms · login sessions</span>
       </div>
 
       {loading ? (
@@ -248,6 +249,10 @@ export default function SettingsPage() {
           </div>
         </form>
       )}
+
+      <div style={{ marginTop: "var(--space-5)" }}>
+        <LoginSessions />
+      </div>
     </div>
   );
 }
