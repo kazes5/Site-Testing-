@@ -1,6 +1,6 @@
 import type { SmokeData, SmokePage } from "../../../src/lib/actions/results";
 import type { GeneratedTest, StepResult, TestRecord } from "../../../src/lib/steps/types";
-import type { ActionResult } from "../../../src/components/results/types";
+import type { ActionResultResponse as ActionResult } from "../../../src/lib/actions/results";
 import { SAMPLE_PAGES, SamplePageId, fakeId, finding, result, testCounts, u } from "./common";
 
 const ok = (pageId: SamplePageId): SmokePage => ({

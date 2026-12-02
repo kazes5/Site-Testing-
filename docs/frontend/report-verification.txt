@@ -1,0 +1,81 @@
+OK   report page renders ReportDocument (client edition by default)
+OK   exactly one h1 on the report page (found 1)
+OK   Client edition link is aria-current
+OK   edition switch writes the URL (?edition=technical)
+OK   edition change announced ("Showing the technical edition.")
+OK   technical edition kept across a reload
+OK   report model fetched with GET …/report?format=json (2×)
+OK   tab order: Edit branding | Regenerate | Client | Technical | HTML | PDF
+OK   Enter on the focused Client link switches back (URL without ?edition)
+OK   7 download links
+OK   download "HTML, client edition, download" → /api/runs/run-1764581400000-a1b2c3/report?format=html&edition=client&download=1 (report.html)
+OK   download "PDF, client edition, download" → /api/runs/run-1764581400000-a1b2c3/report?format=pdf&edition=client&download=1 (report.html)
+OK   download "HTML, technical edition, download" → /api/runs/run-1764581400000-a1b2c3/report?format=html&edition=technical&download=1 (report.html)
+OK   download "PDF, technical edition, download" → /api/runs/run-1764581400000-a1b2c3/report?format=pdf&edition=technical&download=1 (report.html)
+OK   download "JSON, data, download" → /api/runs/run-1764581400000-a1b2c3/report?format=json&edition=technical&download=1 (report.html)
+OK   download "Findings CSV, data, download" → /api/runs/run-1764581400000-a1b2c3/report?format=csv-findings&edition=technical&download=1 (report.html)
+OK   download "Tests CSV, data, download" → /api/runs/run-1764581400000-a1b2c3/report?format=csv-tests&edition=technical&download=1 (report.html)
+OK   Regenerate: POST …/report (1×), model refetched (1×)
+OK   axe report client light 1400px: 0 violations
+OK   axe report technical light 1400px: 0 violations
+OK   axe report client dark 1400px: 0 violations
+OK   axe report technical dark 1400px: 0 violations
+OK   Edit branding opens with Enter (aria-expanded=true)
+OK   form loads the saved branding (client name "Example Co.")
+OK   201-character client name: "Client name is 201 characters; the limit is 200."
+OK   client name aria-invalid=true
+OK   error linked with aria-describedby
+OK   1,001-character intro rejected
+OK   invalid form is not sent
+OK   focus moves to the first invalid field
+OK   errors clear once fixed
+OK   SVG logo rejected
+OK   logo aria-invalid=true
+OK   211 kB PNG rejected
+OK   GIF renamed to .png rejected (content sniffed)
+OK   save blocked while the logo is invalid; focus on the file input
+OK   preview shown (alt "Logo preview: logo.png")
+OK   PUT body has the text fields
+OK   PUT body logo is a PNG data URL (data:image/png;base64,iVBORw0K…)
+OK   report reloaded after saving the branding
+OK   Remove logo moves focus to the file input
+OK   PUT after Remove logo has no logoDataUrl
+OK   axe branding form (with an error) light: 0 violations
+OK   axe branding form (with an error) dark: 0 violations
+OK   Close returns focus to Edit branding
+OK   server 400 shown on the field: "String must contain at most 200 character(s)"
+OK   server 400 general error listed
+OK   running run: not-finished state, report not requested
+OK   state pages have an h1
+OK   axe state: run not finished: 0 violations
+OK   failed state shows report_ready.error
+OK   failed state doesn't request the model
+OK   axe state: report failed light: 0 violations
+OK   axe state: report failed dark: 0 violations
+OK   Try again regenerates (POST) and shows the report
+OK   just-finished run without report_ready: 'building the report' state
+OK   report_ready picked up by a follow-up stream (?since=0, ?since=1)
+OK   report_ready announced ("The report is ready.")
+OK   older run without report_ready: report fetched on demand
+OK   GET 409 → not-finished state
+OK   GET 500 → error state; Retry fetches again
+OK   axe state: load error: 0 violations
+OK   report client light @390: no horizontal scroll (scrollWidth 390, innerWidth 390)
+OK   axe report client light 390px: 0 violations
+OK   report technical light @390: no horizontal scroll (scrollWidth 390, innerWidth 390)
+OK   axe report technical light 390px: 0 violations
+OK   report client dark @390: no horizontal scroll (scrollWidth 390, innerWidth 390)
+OK   axe report client dark 390px: 0 violations
+OK   report technical dark @390: no horizontal scroll (scrollWidth 390, innerWidth 390)
+OK   axe report technical dark 390px: 0 violations
+OK   report with branding form open @390: no horizontal scroll (scrollWidth 390, innerWidth 390)
+OK   axe branding form 390px: 0 violations
+OK   dashboard (report ready): Report button → /runs/run-1764581400000-a1b2c3/report
+OK   axe dashboard with Report button: 0 violations
+OK   Report button opens the report page
+OK   dashboard (older run, no report_ready): Report button → /runs/run-1764581400000-a1b2c3/report
+OK   dashboard (report failed): Report button → /runs/run-1764581400000-a1b2c3/report
+OK   dashboard shows the report failure notice
+OK   dashboard (just finished): "Building report…"
+
+No problems: no console errors, no page errors, no horizontal scroll at 390px, axe clean.

@@ -8,6 +8,10 @@ accessibility rules every page must meet (WCAG 2.2 AA).
 - **Specimen:** `docs/ui/specimen.html` renders every contract class in both themes (open it
   in a browser; it inlines a copy of `globals.css`, regenerate with `node docs/ui/build-specimen.mjs`).
 - **Contrast check:** `node docs/ui/contrast-check.mjs` checks every token pair, both themes.
+- **Report specimen:** `npx tsx docs/ui/build-report-specimen.tsx` renders the sample report
+  (`tests/fixtures/report/sampleReport.ts`) to `docs/ui/report-specimen-{client,technical}.html`
+  and `.pdf`, with screenshots and axe results (section 6).
+- **Theme toggle check:** `node docs/ui/theme-toggle-check.mjs` against the app on port 3201 (section 7).
 - **Audit:** `node docs/ui/audit.mjs --run <runId> --tag after --shots` (axe + 390px overflow +
   keyboard pass + screenshots) against a running app on port 3201.
 
@@ -20,7 +24,8 @@ tokens below rather than literal values — then dark mode comes for free.
 
 All tokens live on `:root`. The dark theme redefines the colour and shadow tokens under
 `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) }` and again under
-`:root[data-theme="dark"]` (force a theme with `<html data-theme="light|dark">`). **Never write
+`:root[data-theme="dark"]` (force a theme with `<html data-theme="light|dark">`; the theme
+toggle in the top bar does this, see section 7). **Never write
 a literal colour in a component** — if no token fits, ask the UI expert for one.
 
 ### Colour
@@ -345,3 +350,96 @@ Group with `fieldset` + `legend`; every control has a visible `<label>`. Rows of
    ignores it).
 9. **Live regions:** `role="status"` for progress and saves, `role="alert"` only for errors.
 10. **Images:** screenshots get `alt="Screenshot of <page title>"`; decorative images `alt=""`.
+
+---
+
+## 6. Report (`src/lib/report/template/`)
+
+`ReportDocument` renders a `ReportModel` (`src/lib/report/types.ts`) for one edition. The same
+component produces the HTML/PDF exports (`react-dom/server`) and the in-app page at
+`/runs/<id>/report`.
+
+### Rules for the component
+
+- **Plain React:** no hooks, no browser APIs, no `Date.now()` and no locale formatting (dates
+  are formatted by hand in UTC). The output is deterministic, so it hydrates without
+  mismatches. `React` is imported explicitly because tsx and vitest use the classic JSX runtime.
+- **No CSS import in the component.** The in-app page imports `template/report.css`; the HTML
+  renderer reads the file and inlines it. Images go through the `assetUrl(runRelativePath)` prop
+  (data URIs in exports, `/api/runs/<id>/files/<path>` in the app). The client logo is already a
+  data URL and is used as it is.
+- **Editions:** the client edition **does not render** rule ids, locators, requests, evidence
+  snippets (they can hold stack traces), action errors, action options, the run id or the
+  per-page appendix. They are left out of the markup, not hidden with CSS.
+  `tests/unit/reportTemplate.test.ts` enforces this for both sample models. Visuals with
+  `edition` set appear only in that edition. Titles use `plainTitle` (client) or `title`
+  (technical). Branding (logo, "prepared for/by", intro) appears only on the client cover.
+- **Structure:** one `h1` (the cover title); `h2` for each major section (production notice,
+  executive summary, site map, one per action, appendix, methodology); `h3` inside a section;
+  `h4` for finding titles and appendix sub-heads. Each section is a `<section aria-labelledby>`.
+  The table of contents is a `nav` labelled "Report contents".
+- **Tables:** always the `Table` helper: a focusable scroll region named after the table, with a
+  `<caption>`, `th scope="col"` heads and a `th scope="row"` first cell. Visual tables get the
+  first column as row headers automatically.
+- **Never colour alone:** severity uses `.rd-sev.rd-sev-<level>`: the word, a shape glyph
+  (square, triangle, diamond, dot, ring) and fill weight. Status words in table cells (`pass`,
+  `fail`, `ok`, `missing`, `weak`, `skipped`, `n/a`, `yes`, `no`…) become `.rd-tone` with ✓ ✗ ! –.
+  Metric tones add a glyph and visually hidden text. Score dials show the number, a band word
+  ("Good" ≥ 90, "Needs work" 50–89, "Poor" < 50, "Not tested" for `null`) with a glyph, and
+  "N out of 100" for screen readers. The SVG is `aria-hidden`.
+- **AI narrative:** when `narrative.source` is `"ai"`, a visible "AI-written summary (model)"
+  label sits above the text in both editions. The technical edition also says when the text is
+  template-written.
+- **Production notice:** rendered right after the cover in both editions whenever
+  `safety.productionNotice` is set, with the confirmed host and the opt-ins used.
+
+### Rules for `report.css`
+
+- Every selector starts with `.report-doc`, except `@page { size: A4 }`, which can't be scoped.
+  Classes use the `rd-` prefix, so the app's `.sev` and `.test-status` never apply.
+- **Paper palette:** `--rd-*` tokens on `.report-doc`, light only. The report stays light in the
+  dark app theme, like a sheet of paper. The app tokens read by global element rules (`--ink`,
+  `--link`, `--focus`, `--paper`, `--surface`) are reset to light values inside the report, and
+  `color-scheme: light` keeps scrollbars and controls light. Text is ≥ 4.5:1 and dial arcs and
+  boundaries are ≥ 3:1 on every report surface.
+- **Narrow widths:** `@media screen and (max-width: 720px)` stacks the summary grid, definition
+  lists and appendix, and uses 2-column metric tiles and 3-column dials. It is `screen`-only on
+  purpose: an A4 page is only about 680 CSS px wide, and print must keep the wide layout.
+- **Print (A4):** major sections (`.rd-major`) start on a new page. Cover, production notice
+  and contents share page 1. Headings and captions avoid breaking after themselves. Table rows,
+  finding cards, issues, dials, metrics, figures and callouts avoid breaking inside, and
+  `thead` repeats on every page. Long technical finding cards (more than 6 affected rows,
+  `.rd-finding-long`) keep their explanation together but may break between table rows.
+  Screenshots are capped at 85 mm (45 mm for evidence thumbnails). Badges, bars and dials use
+  `print-color-adjust: exact`. Margins, header and footer come from `page.pdf()`.
+
+### Checking the report
+
+`npx tsx docs/ui/build-report-specimen.tsx` captures real screenshots of the fixture `/qa/`
+pages and draws the site map with Cytoscape. It then writes the specimens, screenshots at
+1400 and 390 px (`docs/ui/screenshots/report-<edition>-<width>.jpg`), the A4 PDFs, a contact
+sheet of every PDF page (`report-<edition>-print.png`, made with `pdftoppm`), and the axe
+results (all rules, light and dark OS scheme) in `docs/ui/report-specimen-axe.txt`. It exits
+with a non-zero code on any violation or horizontal overflow.
+
+---
+
+## 7. Theme toggle
+
+The top bar ends with a labelled native `<select>` ("Theme": System / Light / Dark), defined in
+`src/app/theme-toggle.tsx`:
+
+- **Light/Dark** set `data-theme` on `<html>`. **System** removes it, so the
+  `prefers-color-scheme` block in `globals.css` applies.
+- The choice is stored in `localStorage["se-theme"]`, and System removes the key. Every storage
+  access is in `try/catch`: with storage blocked, the choice lasts for the current page view.
+- **No flash:** `THEME_INIT_SCRIPT` is inlined in the layout `<head>` and sets `data-theme`
+  before the body is parsed. `<html suppressHydrationWarning>` allows for that. The control
+  renders "System" on the server and shows the stored value after mount. The page colours are
+  right from the first frame, even with all app JavaScript blocked.
+- A `storage` listener keeps other open tabs in sync.
+- `node docs/ui/theme-toggle-check.mjs` checks both directions (OS light → Dark, OS dark →
+  Light): persistence across reloads on `/`, `/runs` and `/settings`, the first-frame colours,
+  blocked JavaScript, blocked storage, axe on the top bar and the 390 px layout. Results are in
+  `docs/ui/theme-toggle-check.txt`.
+- New theme-dependent CSS needs nothing extra: use the tokens and both themes work.

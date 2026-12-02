@@ -7,7 +7,7 @@
 
 ## Status
 
-*Last updated: 2026-12-01*
+*Last updated: 2026-12-02*
 
 ### Phases
 
@@ -58,6 +58,9 @@ header grades, `PageRecord.finalUrl`).
 | Frontend developer | `/runs/<id>/report` with edition switch, downloads, regenerate, branding form; dashboard Report button; carry-overs (header grades, rule titles, shared result type) |
 | UI expert | Report template (both editions, print/A4, accessible), sample report model and specimen; light/dark/system theme toggle |
 | QA engineer | Report acceptance (consistency, no secrets, client edition without technical ids, PDF, CSV, branding, API) and e2e (report page, downloads, axe, theme toggle) |
+
+All five were paused by the account's usage limit partway through (each had committed
+checkpoints) and resumed on 2026-12-02 at 04:06 UTC.
 
 ### Next up
 

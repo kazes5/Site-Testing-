@@ -1,7 +1,7 @@
 import type { AiPlanData, ReviewData, RunSuiteData, SuiteData } from "../../../src/lib/actions/results";
 import type { TestPlan } from "../../../src/lib/types";
 import type { StepResult, TestRecord } from "../../../src/lib/steps/types";
-import type { ActionResult } from "../../../src/components/results/types";
+import type { ActionResultResponse as ActionResult } from "../../../src/lib/actions/results";
 import { SAMPLE_PAGES, SAMPLE_RUN_ID, fakeId, finding, result, testCounts } from "./common";
 import { smokeResult } from "./smoke";
 import { formValidationResult } from "./formValidation";

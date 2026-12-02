@@ -2,6 +2,7 @@
 
 import { Fragment, useId, useMemo, useState } from "react";
 import type { Finding, Severity } from "@/lib/actions/types";
+import { RULES, ruleInfo } from "@/lib/report/rules";
 import { SeverityBadge, SeverityBar, StateEmpty, StateError, StateLoading, TableScroll, useFileUrl, NewTab } from "./common";
 import { SEVERITY_LABEL, SEVERITY_ORDER, countBySeverity, pageLabel, plural, severityRank } from "./types";
 
@@ -34,10 +35,15 @@ interface Group {
 
 const MAX_ITEMS = 25;
 
-function ruleName(ruleId: string): string {
-  const rule = ruleId.includes(":") ? ruleId.slice(ruleId.indexOf(":") + 1) : ruleId;
-  const s = rule.replace(/[-_]/g, " ");
-  return s.charAt(0).toUpperCase() + s.slice(1);
+/**
+ * A group's title: the rule catalog's short title when the rule is catalogued (so the dashboard
+ * and the report name issues the same way); otherwise the findings' shared title, or a name
+ * derived from the rule id by ruleInfo().
+ */
+function groupTitle(ruleId: string, items: Finding[]): string {
+  if (RULES[ruleId]) return ruleInfo(ruleId).title;
+  const titles = new Set(items.map((f) => f.title));
+  return titles.size === 1 ? items[0].title : ruleInfo(ruleId).title;
 }
 
 function pageKey(f: Finding): string {
@@ -54,13 +60,12 @@ function groupFindings(list: Finding[]): Group[] {
   const groups: Group[] = [];
   map.forEach((items, key) => {
     const sorted = [...items].sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
-    const titles = new Set(items.map((f) => f.title));
     groups.push({
       key,
       actionId: items[0].actionId,
       ruleId: items[0].ruleId,
       severity: sorted[0].severity,
-      title: titles.size === 1 ? items[0].title : ruleName(items[0].ruleId),
+      title: groupTitle(items[0].ruleId, items),
       items: sorted,
       occurrences: items.reduce((a, f) => a + (f.occurrences ?? 1), 0),
       pages: new Set(items.map(pageKey).filter(Boolean)).size,

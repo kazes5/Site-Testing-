@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import type { HeaderCheckPage, HeadersData } from "@/lib/actions/results";
+import type { HeaderCheckPage, HeaderGrade, HeadersData } from "@/lib/actions/results";
 import { Stat, StateEmpty, TableScroll, NewTab } from "./common";
 import { pathOf } from "./types";
 
@@ -58,11 +58,26 @@ export function gradeHeader(name: string, value: string | null, page: Pick<Heade
   }
 }
 
+const FROM_GRADE: Record<HeaderGrade, HeaderVerdict["state"]> = { ok: "ok", missing: "missing", weak: "weak", "n/a": "na" };
+
+/**
+ * The verdict shown for one header: the backend's grade (Phase 3, `page.grades`) when present,
+ * else the display-only guess above. The guess still supplies the explanatory note when it
+ * agrees with the grade.
+ */
+export function headerVerdict(name: string, page: HeaderCheckPage): HeaderVerdict {
+  const guess = gradeHeader(name, page.headers[name] ?? null, page);
+  const grade = page.grades?.[name];
+  const state = grade ? FROM_GRADE[grade] : undefined;
+  if (!state) return guess;
+  return state === guess.state ? guess : { state };
+}
+
 const WORD: Record<HeaderVerdict["state"], string> = { ok: "present", missing: "missing", weak: "weak", na: "not applicable" };
 
 function Cell({ name, page }: { name: string; page: HeaderCheckPage }) {
   const value = page.headers[name] ?? null;
-  const g = gradeHeader(name, value, page);
+  const g = headerVerdict(name, page);
   const title = [value ? `${name}: ${value}` : `${name}: not set`, g.note].filter(Boolean).join(" — ");
   return (
     <td className={`hdr ${g.state}`} title={title}>
@@ -106,7 +121,7 @@ export function HeadersView({ data }: { data: HeadersData }) {
 
   if (data.pages.length === 0) return <StateEmpty>No pages were checked.</StateEmpty>;
 
-  const fullyOk = data.pages.filter((p) => columns.every((h) => ["ok", "na"].includes(gradeHeader(h, p.headers[h] ?? null, p).state))).length;
+  const fullyOk = data.pages.filter((p) => columns.every((h) => ["ok", "na"].includes(headerVerdict(h, p).state))).length;
   const https = data.pages.filter((p) => p.https).length;
   const badCookies = cookies.filter((c) => !c.httpOnly || !c.sameSite || (!c.secure && data.pages.some((p) => p.https))).length;
 

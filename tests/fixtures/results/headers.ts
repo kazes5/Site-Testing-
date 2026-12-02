@@ -1,5 +1,5 @@
 import type { HeaderCheckPage, HeadersData } from "../../../src/lib/actions/results";
-import type { ActionResult } from "../../../src/components/results/types";
+import type { ActionResultResponse as ActionResult } from "../../../src/lib/actions/results";
 import { SAMPLE_PAGES, SamplePageId, finding, result } from "./common";
 
 const CHECKED = [
@@ -46,6 +46,17 @@ const pages: HeaderCheckPage[] = [
     "strict-transport-security": "max-age=31536000",
   }),
 ];
+
+// Backend grades (Phase 3) on one page; the UI shows these instead of its own guess. Here the
+// backend calls the minimal Permissions-Policy weak, which the UI's guess would rate ok.
+pages[pages.length - 1].grades = {
+  "strict-transport-security": "n/a",
+  "content-security-policy": "ok",
+  "x-frame-options": "ok",
+  "x-content-type-options": "ok",
+  "referrer-policy": "ok",
+  "permissions-policy": "weak",
+};
 
 const missingOn = (h: string) => pages.filter((p) => p.headers[h] === null);
 
