@@ -7,12 +7,16 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const TERMINAL: RunStatus[] = ["completed", "completed_with_errors", "failed", "cancelled", "interrupted"];
+/** How long the stream stays open after a run ends, waiting for report_ready. */
+const REPORT_WAIT_MS = 3 * 60_000;
+/** Runs that ended longer ago than this (or before reports existed) close right after the replay. */
+const REPORT_STALE_MS = 5 * 60_000;
 
 /**
  * Server-Sent Events for one run. Replays events.ndjson from ?since=<seq> (or the
- * Last-Event-ID header EventSource sends on reconnect), then streams live events. Sends
- * `event: end` and closes once the run reaches a terminal status, so the browser's
- * EventSource doesn't reconnect forever.
+ * Last-Event-ID header EventSource sends on reconnect), then streams live events. Once the
+ * run has ended and its report_ready event has been sent (or after a bounded wait), sends
+ * `event: end` and closes, so the browser's EventSource doesn't reconnect forever.
  */
 export async function GET(req: NextRequest, { params }: { params: { runId: string } }) {
   const bad = invalidRunId(params.runId);
@@ -32,6 +36,9 @@ export async function GET(req: NextRequest, { params }: { params: { runId: strin
       let closed = false;
       let lastSent = since;
       let replaying = true;
+      let lastTerminalSeq = 0; // seq of the latest terminal run_status sent
+      let reportSeenAfterTerminal = false;
+      let reportTimer: ReturnType<typeof setTimeout> | null = null;
       const pending: RunEvent[] = [];
 
       const close = () => {
@@ -52,13 +59,34 @@ export async function GET(req: NextRequest, { params }: { params: { runId: strin
           close();
         }
       };
+      const end = () => {
+        write("event: end\ndata: {}\n\n");
+        close();
+      };
+      // After a run ends the report is built, then report_ready follows. Keep the stream open
+      // for it (bounded), so live dashboards learn the report is ready without reconnecting.
+      const awaitReport = () => {
+        if (reportTimer) return;
+        reportTimer = setTimeout(end, REPORT_WAIT_MS);
+      };
       const send = (e: RunEvent) => {
         if (e.seq <= lastSent) return;
         lastSent = e.seq;
         write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);
-        if (e.type === "run_status" && TERMINAL.includes(e.status)) {
-          write("event: end\ndata: {}\n\n");
-          close();
+        if (e.type === "run_status") {
+          if (TERMINAL.includes(e.status)) {
+            lastTerminalSeq = e.seq;
+            reportSeenAfterTerminal = false;
+            if (!replaying) awaitReport();
+          } else if (reportTimer) {
+            // resumed: the run is active again
+            clearTimeout(reportTimer);
+            reportTimer = null;
+          }
+        }
+        if (e.type === "report_ready" && e.seq > lastTerminalSeq) {
+          reportSeenAfterTerminal = true;
+          if (!replaying && lastTerminalSeq > 0) end();
         }
       };
 
@@ -68,18 +96,20 @@ export async function GET(req: NextRequest, { params }: { params: { runId: strin
       cleanup = () => {
         unsubscribe();
         clearInterval(heartbeat);
+        if (reportTimer) clearTimeout(reportTimer);
       };
       req.signal.addEventListener("abort", close);
 
+      // Replay never closes on an intermediate terminal status (a resumed run has several).
       for (const e of log.readSince(since)) send(e);
-      replaying = false;
       for (const e of pending) send(e);
+      replaying = false;
 
-      // Already finished and fully replayed (e.g. reconnect after the end): close cleanly.
       const current = manager.getRun(params.runId);
-      if (!closed && current && TERMINAL.includes(current.status) && since >= log.lastSeq) {
-        write("event: end\ndata: {}\n\n");
-        close();
+      if (!closed && current && TERMINAL.includes(current.status)) {
+        const finishedLongAgo = current.finishedAt ? Date.now() - new Date(current.finishedAt).getTime() > REPORT_STALE_MS : true;
+        if (reportSeenAfterTerminal || finishedLongAgo) end();
+        else awaitReport();
       }
     },
     cancel() {
