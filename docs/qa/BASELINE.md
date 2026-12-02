@@ -1,5 +1,26 @@
 # QA baselines
 
+## Phase 3 (report) — 2026-12-02
+
+**Pre-merge** (`5312e8a`, stubs only): unit 132/132; acceptance 94 passed, 86 failed, 1 skipped.
+Every failure was in the new `report*.test.ts` files: `buildReport is not implemented yet` or the
+report route missing. E2E 14 passed; the new report and theme specs failed (no report, no theme
+control). The global safety teardown was clean.
+
+**Post-merge** (QA branch merged with `site-testing-main`):
+
+| Suite | Result |
+|---|---|
+| `npx tsc --noEmit` | clean (e2e specs included) |
+| `npm run test:acceptance` | **181 passed, 1 skipped** (13 files, 187 s). The skip is the intrusive test, by design. |
+| E2E report + theme specs | 8 of 10 passed on the earlier merge. Since then the edition-switch test was matched to the built markup (links with `aria-current`) but not re-run, and the axe matrix was dropped (MVP scope). The full e2e suite was not re-run, per the lead. |
+
+One test was adjusted to the build: the technical edition shows the redacted request as JSON,
+not as `METHOD URL`. The test now accepts any shape that shows the method, the URL and the
+redaction markers.
+
+---
+
 ## Post-merge (current) — 2026-12-01, `site-testing-main` d38cbde + QA follow-up commits
 
 Everything is merged (dev A, dev B, frontend, UI expert, QA; the crawler skips dangerous links;
