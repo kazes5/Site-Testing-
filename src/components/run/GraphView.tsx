@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { SiteGraph } from "@/lib/map/graph";
+import { isFlowEdge, isUnresolved } from "./flowPath";
 
 // Section hues for node borders. No red here: red borders mean "page failed to load". The
 // dark set is lightened so every border keeps >= 3:1 against --surface in that theme.
@@ -52,6 +53,15 @@ function buildStyle(): any[] {
     { selector: "node[?seed]", style: { "border-width": 4 } },
     { selector: "node[forms > 0]", style: { "background-color": v("--info-bg", surface) } },
     { selector: "node[?error]", style: { "border-color": v("--danger", "#a83b32"), "background-color": v("--danger-bg", surface) } },
+    // Flows: a modal is a hexagon with a double border, a UI state an ellipse with a dashed border.
+    { selector: 'node[kind = "modal"]', style: { shape: "hexagon", "border-style": "double", "border-width": 6, "background-color": v("--violet-bg", surface) } },
+    { selector: 'node[kind = "state"]', style: { shape: "ellipse", "border-style": "dashed", "border-width": 3 } },
+    // Placeholder target of an action that was not carried out (skipped or failed).
+    {
+      selector: 'node[kind = "skipped"]',
+      style: { shape: "octagon", width: 110, height: 30, "border-style": "dashed", "border-width": 2, "border-color": v("--line-strong", "#8a877f"), "background-color": v("--surface-sunken", surface), "font-size": 9, color: v("--ink-dim", ink) },
+    },
+    { selector: 'node[kind = "skipped"][?dangerous]', style: { "border-color": v("--danger", "#a83b32"), "background-color": v("--danger-bg", surface), color: v("--danger", ink) } },
     { selector: "node:selected", style: { "border-color": v("--focus", ink), "border-width": 4 } },
     {
       selector: "edge",
@@ -66,6 +76,38 @@ function buildStyle(): any[] {
     },
     { selector: "edge[!tree]", style: { "line-style": "dashed", "line-color": v("--line", "#d9d7d0"), "target-arrow-color": v("--line", "#d9d7d0") } },
     { selector: "edge[?global]", style: { "line-style": "dotted", opacity: 0.45 } },
+    // Flow edges (clicks and submits): always dashed, coloured and labelled, unlike page links.
+    {
+      selector: "edge[?flow]",
+      style: {
+        width: 2,
+        "line-style": "dashed",
+        "line-dash-pattern": [6, 3],
+        "line-color": v("--info", "#2c4f8f"),
+        "target-arrow-color": v("--info", "#2c4f8f"),
+        opacity: 1,
+        label: "data(label)",
+        "font-size": 8,
+        color: ink,
+        "text-background-color": surface,
+        "text-background-opacity": 1,
+        "text-background-padding": "2px",
+        "loop-direction": "-45deg",
+        "loop-sweep": "-60deg",
+      },
+    },
+    {
+      selector: 'edge[kind = "submit"]',
+      style: { width: 2.6, "line-dash-pattern": [10, 4], "line-color": v("--violet", "#7a4dbf"), "target-arrow-color": v("--violet", "#7a4dbf"), "target-arrow-shape": "square" },
+    },
+    { selector: 'edge[status = "skipped-limit"], edge[status = "failed"]', style: { "line-dash-pattern": [2, 3], "line-color": v("--line-strong", "#8a877f"), "target-arrow-color": v("--line-strong", "#8a877f") } },
+    {
+      selector: 'edge[status = "skipped-dangerous"]',
+      style: { "line-color": v("--danger", "#a83b32"), "target-arrow-color": v("--danger", "#a83b32"), "target-arrow-shape": "tee", color: v("--danger", "#a83b32") },
+    },
+    // An action with no visible change loops back to its own node; make the loop big enough to see.
+    { selector: "edge:loop", style: { "control-point-step-size": 60 } },
+    { selector: "edge:selected", style: { width: 4, "line-color": v("--focus", ink), "target-arrow-color": v("--focus", ink) } },
   ];
 }
 
@@ -74,14 +116,20 @@ interface Props {
   showNavigation: boolean;
   selected: string | null;
   onSelect(id: string | null): void;
+  selectedEdge?: string | null;
+  onSelectEdge?(id: string | null): void;
 }
 
+const SKIP_PREFIX = "skipped:";
+
 /** Interactive site map (Cytoscape). New pages are added in place as the crawl streams in. */
-export default function GraphView({ graph, showNavigation, selected, onSelect }: Props) {
+export default function GraphView({ graph, showNavigation, selected, onSelect, selectedEdge = null, onSelectEdge }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const cyRef = useRef<any>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onSelectEdgeRef = useRef(onSelectEdge);
+  onSelectEdgeRef.current = onSelectEdge;
   const darkRef = useRef(false);
 
   const colorFor = (section: string) => (darkRef.current ? PALETTE_DARK : PALETTE_LIGHT)[sectionIndex(section)];
@@ -98,7 +146,13 @@ export default function GraphView({ graph, showNavigation, selected, onSelect }:
         maxZoom: 3,
         style: buildStyle(),
       });
-      cyRef.current.on("tap", "node", (e: any) => onSelectRef.current(e.target.id()));
+      cyRef.current.on("tap", "node", (e: any) => {
+        const id: string = e.target.id();
+        // A placeholder stands for its edge: open the edge's details.
+        if (id.startsWith(SKIP_PREFIX)) onSelectEdgeRef.current?.(id.slice(SKIP_PREFIX.length));
+        else onSelectRef.current(id);
+      });
+      cyRef.current.on("tap", "edge", (e: any) => onSelectEdgeRef.current?.(e.target.id()));
       cyRef.current.on("tap", (e: any) => {
         if (e.target === cyRef.current) onSelectRef.current(null);
       });
@@ -144,6 +198,7 @@ export default function GraphView({ graph, showNavigation, selected, onSelect }:
           seed: n.id === seedId,
           error: n.status >= 400 || n.status === 0,
           forms: n.forms.length,
+          kind: n.kind ?? "page",
         };
         const existing = cy.getElementById(n.id);
         if (existing.nonempty()) existing.data(data);
@@ -152,10 +207,44 @@ export default function GraphView({ graph, showNavigation, selected, onSelect }:
           added++;
         }
       }
+      const nodeIds = new Set(graph.nodes.map((n) => n.id));
       for (const e of graph.edges) {
         if (e.global && !showNavigation) continue;
+        if (!nodeIds.has(e.from)) continue;
+        const flow = isFlowEdge(e);
+        let target = e.to;
+        if (isUnresolved(e, nodeIds)) {
+          if (!flow) continue;
+          // Draw the action to a small placeholder named after it.
+          target = SKIP_PREFIX + e.id;
+          wanted.add(target);
+          const label = `${e.status === "skipped-dangerous" ? "⊘ " : e.status === "failed" ? "✗ " : "– "}${short(e.action?.label || e.action?.locator || e.kind, 22)}`;
+          const data = { id: target, label, kind: "skipped", dangerous: e.status === "skipped-dangerous", section: "", color: colorFor("") };
+          const existing = cy.getElementById(target);
+          if (existing.nonempty()) existing.data(data);
+          else {
+            cy.add({ group: "nodes", data });
+            added++;
+          }
+        }
         wanted.add(e.id);
-        if (cy.getElementById(e.id).empty()) cy.add({ group: "edges", data: { id: e.id, source: e.from, target: e.to, tree: e.tree, global: e.global } });
+        const data = {
+          id: e.id,
+          source: e.from,
+          target,
+          tree: e.tree,
+          global: e.global,
+          flow,
+          kind: e.kind,
+          status: e.status ?? "",
+          label: flow ? short(e.action?.label || e.kind, 18) : "",
+        };
+        const existing = cy.getElementById(e.id);
+        if (existing.empty()) cy.add({ group: "edges", data });
+        else if (existing.data("target") !== target) {
+          existing.remove();
+          cy.add({ group: "edges", data });
+        } else existing.data(data);
       }
       cy.elements().forEach((el: any) => {
         if (!wanted.has(el.id())) el.remove();
@@ -171,16 +260,17 @@ export default function GraphView({ graph, showNavigation, selected, onSelect }:
   useEffect(() => {
     const cy = cyRef.current;
     if (!cy) return;
-    cy.nodes().unselect();
-    if (selected) cy.getElementById(selected).select();
-  }, [selected]);
+    cy.elements().unselect();
+    if (selectedEdge) cy.getElementById(selectedEdge).select();
+    else if (selected) cy.getElementById(selected).select();
+  }, [selected, selectedEdge]);
 
   return (
     <div
       ref={container}
       className="graph-canvas"
       role="img"
-      aria-label={`Site map with ${graph.nodes.length} pages. Use the page selector to open a page's details; the Pages tab lists every page as a table.`}
+      aria-label={`Site map with ${graph.nodes.length} pages and states. Use the page selector to open a page's details and its interactions; the Pages tab lists every page as a table.`}
     />
   );
 }

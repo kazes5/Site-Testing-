@@ -119,6 +119,12 @@ export default function RunDashboard({ params }: { params: { runId: string } }) 
     getJson<ActionResultResponse<ExtractData>>(`/api/runs/${runId}/actions/extract`).then((d) => setExtract(d?.data ?? null));
     getJson<SiteGraph>(`/api/runs/${runId}/graph`).then(setServerGraph);
   }, [runId, extractStatus]);
+  // The flows action merges its modal/state nodes and click/submit edges into graph.json.
+  const flowsStatus = statusOf("flows");
+  useEffect(() => {
+    if (flowsStatus !== "succeeded") return;
+    getJson<SiteGraph>(`/api/runs/${runId}/graph`).then(setServerGraph);
+  }, [runId, flowsStatus]);
 
   // Live graph from streamed pages until the server's final graph.json (with forms) is ready.
   const liveGraph = useMemo(() => buildSiteGraph({ runId, seedUrl: run?.url ?? "", pages: live.pages }), [runId, run?.url, live.pages]);

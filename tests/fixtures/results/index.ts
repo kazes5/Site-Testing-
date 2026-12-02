@@ -114,3 +114,6 @@ export const sampleSettings: AppSettings = {
   denylistExtra: ["unsubscribe", "close account"],
   allowlistExtra: ["remove filter"],
 };
+
+// ---------- Phase 4 ----------
+export { sampleAuthProfiles, sampleFlowGraph, flowsResult, flowTestsResult, negativePathsResult, fuzzResult, phase4Catalog, APP_PAGES } from "./flows";

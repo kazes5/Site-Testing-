@@ -2,14 +2,31 @@
 
 import type { ReactNode } from "react";
 import type { Finding } from "@/lib/actions/types";
-import type { AiPlanData, FormValidationData, HeadersData, LinksData, ReviewData, RunSuiteData, SmokeData, SuiteData } from "@/lib/actions/results";
+import type {
+  AiPlanData,
+  FlowsData,
+  FlowTestsData,
+  FormValidationData,
+  FuzzData,
+  HeadersData,
+  LinksData,
+  NegativePathsData,
+  ReviewData,
+  RunSuiteData,
+  SmokeData,
+  SuiteData,
+} from "@/lib/actions/results";
 import type { TestRecord } from "@/lib/steps/types";
 import type { ActionState, RunState } from "@/lib/runs/types";
 import {
   FindingsTable,
+  FlowsView,
+  FlowTestsView,
   FormValidationView,
+  FuzzView,
   HeadersView,
   LinksView,
+  NegativePathsView,
   ReviewView,
   SmokeView,
   StateEmpty,
@@ -24,9 +41,9 @@ import {
 import type { ResultSlot } from "./useActionResults";
 
 /** Actions with their own tab (an action-specific view above that action's findings). */
-export const ACTION_VIEW_IDS = ["smoke", "links", "form-validation", "headers"];
+export const ACTION_VIEW_IDS = ["smoke", "links", "form-validation", "headers", "flows", "flow-tests", "negative-paths", "fuzz"];
 /** Actions that may produce test records (data.records). Any other action that does is picked up too. */
-const TEST_ACTION_IDS = ["smoke", "form-validation", "run-suite"];
+const TEST_ACTION_IDS = ["smoke", "form-validation", "flow-tests", "negative-paths", "run-suite"];
 const MAP_ACTIONS = new Set(["discover", "extract"]);
 
 export interface Derived {
@@ -172,6 +189,27 @@ export function ActionTab({
         return <HeadersView data={data as HeadersData} />;
       case "form-validation":
         return <FormValidationView data={data as FormValidationData} hostLabel={run.safety.hostLabel} />;
+      case "flows":
+        return <FlowsView data={data as FlowsData} hostLabel={run.safety.hostLabel} />;
+      case "flow-tests":
+        return <FlowTestsView runId={runId} data={data as FlowTestsData} label={action.label} />;
+      case "negative-paths": {
+        const flows = (slots["flow-tests"]?.result?.data as FlowTestsData | undefined)?.flows ?? [];
+        const records = (data as NegativePathsData).records ?? [];
+        return (
+          <>
+            <NegativePathsView data={data as NegativePathsData} flowNames={Object.fromEntries(flows.map((f) => [f.id, f.name]))} />
+            {records.length > 0 && (
+              <>
+                <h3 className="sub-head">Step detail</h3>
+                <TestsView runId={runId} sources={[{ actionId: action.id, label: action.label, records }]} />
+              </>
+            )}
+          </>
+        );
+      }
+      case "fuzz":
+        return <FuzzView data={data as FuzzData} hostLabel={run.safety.hostLabel} />;
       default:
         return null;
     }

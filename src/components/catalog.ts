@@ -1,5 +1,5 @@
 // Display metadata for the action picker. Registered actions come from /api/actions; the
-// rest of the PLAN.md catalog is shown greyed out with the phase it arrives in.
+// rest of the PLAN.md catalog (not built yet) is shown greyed out with the phase it arrives in.
 
 export interface CatalogAction {
   id: string;
@@ -19,24 +19,14 @@ export interface CatalogAction {
 export const CATEGORY_ORDER = ["Mapping", "Functional", "Robustness", "Non-functional", "Security", "Maintenance", "Suite"];
 
 export const PLANNED: { id: string; label: string; category: string; risk: CatalogAction["risk"]; phase: number }[] = [
-  { id: "flows", label: "Capture flows (state graph)", category: "Mapping", risk: "interactive", phase: 4 },
-  { id: "smoke", label: "Smoke", category: "Functional", risk: "passive", phase: 2 },
-  { id: "links", label: "Link checks", category: "Functional", risk: "passive", phase: 2 },
-  { id: "form-validation", label: "Form validation", category: "Functional", risk: "interactive", phase: 2 },
-  { id: "flow-tests", label: "Flow tests", category: "Functional", risk: "interactive", phase: 4 },
-  { id: "fuzz", label: "Fuzzing", category: "Robustness", risk: "interactive", phase: 4 },
-  { id: "negative-paths", label: "Negative paths", category: "Robustness", risk: "interactive", phase: 4 },
   { id: "a11y", label: "Accessibility", category: "Non-functional", risk: "passive", phase: 5 },
   { id: "performance", label: "Performance", category: "Non-functional", risk: "passive", phase: 5 },
   { id: "responsive", label: "Responsive & cross-browser", category: "Non-functional", risk: "passive", phase: 5 },
   { id: "visual", label: "Visual regression", category: "Non-functional", risk: "passive", phase: 5 },
-  { id: "headers", label: "Headers & cookies", category: "Security", risk: "passive", phase: 2 },
   { id: "auth-checks", label: "Auth checks", category: "Security", risk: "intrusive", phase: 6 },
   { id: "injection", label: "Injection & XSS", category: "Security", risk: "intrusive", phase: 6 },
   { id: "rate-limits", label: "Rate limits", category: "Security", risk: "intrusive", phase: 6 },
   { id: "map-diff", label: "Map diffing", category: "Maintenance", risk: "passive", phase: 7 },
-  { id: "ai-plan", label: "AI-suggested test cases", category: "Suite", risk: "passive", phase: 2 },
-  { id: "export-suite", label: "Export Playwright suite", category: "Suite", risk: "passive", phase: 2 },
 ];
 
 export const RISK_LABEL: Record<CatalogAction["risk"], string> = {
