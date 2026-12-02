@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { Finding } from "@/lib/actions/types";
 import type {
+  A11yData,
   AiPlanData,
   FlowsData,
   FlowTestsData,
@@ -11,14 +12,18 @@ import type {
   HeadersData,
   LinksData,
   NegativePathsData,
+  PerformanceData,
+  ResponsiveData,
   ReviewData,
   RunSuiteData,
   SmokeData,
   SuiteData,
+  VisualData,
 } from "@/lib/actions/results";
 import type { TestRecord } from "@/lib/steps/types";
 import type { ActionState, RunState } from "@/lib/runs/types";
 import {
+  A11yView,
   FindingsTable,
   FlowsView,
   FlowTestsView,
@@ -27,6 +32,8 @@ import {
   HeadersView,
   LinksView,
   NegativePathsView,
+  PerformanceView,
+  ResponsiveView,
   ReviewView,
   SmokeView,
   StateEmpty,
@@ -34,6 +41,7 @@ import {
   StateLoading,
   SuiteView,
   TestsView,
+  VisualView,
   postReview,
   type TestSource,
   type TestTotal,
@@ -41,7 +49,7 @@ import {
 import type { ResultSlot } from "./useActionResults";
 
 /** Actions with their own tab (an action-specific view above that action's findings). */
-export const ACTION_VIEW_IDS = ["smoke", "links", "form-validation", "headers", "flows", "flow-tests", "negative-paths", "fuzz"];
+export const ACTION_VIEW_IDS = ["smoke", "links", "form-validation", "headers", "flows", "flow-tests", "negative-paths", "fuzz", "a11y", "performance", "responsive", "visual"];
 /** Actions that may produce test records (data.records). Any other action that does is picked up too. */
 const TEST_ACTION_IDS = ["smoke", "form-validation", "flow-tests", "negative-paths", "run-suite"];
 const MAP_ACTIONS = new Set(["discover", "extract"]);
@@ -210,6 +218,14 @@ export function ActionTab({
       }
       case "fuzz":
         return <FuzzView data={data as FuzzData} hostLabel={run.safety.hostLabel} />;
+      case "a11y":
+        return <A11yView data={data as A11yData} />;
+      case "performance":
+        return <PerformanceView data={data as PerformanceData} />;
+      case "responsive":
+        return <ResponsiveView runId={runId} data={data as ResponsiveData} />;
+      case "visual":
+        return <VisualView runId={runId} data={data as VisualData} />;
       default:
         return null;
     }

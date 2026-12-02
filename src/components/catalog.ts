@@ -19,10 +19,6 @@ export interface CatalogAction {
 export const CATEGORY_ORDER = ["Mapping", "Functional", "Robustness", "Non-functional", "Security", "Maintenance", "Suite"];
 
 export const PLANNED: { id: string; label: string; category: string; risk: CatalogAction["risk"]; phase: number }[] = [
-  { id: "a11y", label: "Accessibility", category: "Non-functional", risk: "passive", phase: 5 },
-  { id: "performance", label: "Performance", category: "Non-functional", risk: "passive", phase: 5 },
-  { id: "responsive", label: "Responsive & cross-browser", category: "Non-functional", risk: "passive", phase: 5 },
-  { id: "visual", label: "Visual regression", category: "Non-functional", risk: "passive", phase: 5 },
   { id: "auth-checks", label: "Auth checks", category: "Security", risk: "intrusive", phase: 6 },
   { id: "injection", label: "Injection & XSS", category: "Security", risk: "intrusive", phase: 6 },
   { id: "rate-limits", label: "Rate limits", category: "Security", risk: "intrusive", phase: 6 },

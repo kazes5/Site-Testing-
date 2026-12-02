@@ -29,6 +29,11 @@ const PRESETS: Preset[] = [
     description: "Map the site, click through buttons, tabs and dialogs, replay the flows as tests and disturb them (back, reload, double-click, expired session).",
     ids: () => ["discover", "extract", "flows", "flow-tests", "negative-paths"],
   },
+  {
+    label: "Non-functional",
+    description: "Accessibility, performance, responsive layout and visual changes against an earlier run.",
+    ids: () => ["discover", "a11y", "performance", "responsive", "visual"],
+  },
   { label: "Map only", description: "Discover pages and extract fields, buttons and forms.", ids: () => ["discover", "extract"] },
   {
     label: "Everything passive",
