@@ -1,4 +1,5 @@
 import { request } from "playwright";
+import { authContextOptions } from "../../browserContext";
 import { crawlSite } from "../../crawler";
 import { countDisallowRules, isAllowedByRobots, parseRobots, RobotsRules } from "../../discovery/robots";
 import { collectSitemapUrls, Fetcher } from "../../discovery/sitemap";
@@ -52,6 +53,7 @@ export const discoverAction: ActionDefinition<DiscoverOptions, DiscoverResult> =
 
   async run(ctx, opts) {
     const origin = new URL(ctx.url).origin;
+    const { storageState } = authContextOptions(ctx.settings); // fails early when the login session is gone
     const api = await request.newContext({ userAgent: USER_AGENT, timeout: 15_000 });
     const fetcher: Fetcher = async (url) => {
       const res = await api.get(url, { failOnStatusCode: false, maxRedirects: 5 });
@@ -127,6 +129,7 @@ export const discoverAction: ActionDefinition<DiscoverOptions, DiscoverResult> =
         },
         maxPerTemplate: opts.maxPerTemplate,
         discovery,
+        storageState,
       },
       (e) => {
         if (e.type === "page_found") ctx.event("page_found", { url: e.url, depth: e.depth });

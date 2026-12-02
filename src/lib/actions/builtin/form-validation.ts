@@ -2,7 +2,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import type { BrowserContext } from "playwright";
-import { prepareContext } from "../../browserContext";
+import { authContextOptions, prepareContext } from "../../browserContext";
 import { dismissCookieBanner } from "../../cookieBanner";
 import type { ExtractData, FieldRecord, FormRecord } from "../../extract/types";
 import { caseValues, displayValue, fieldName, fillableFields, isSecretField, PlannedCase, planCases, validCase } from "../../forms/cases";
@@ -192,7 +192,7 @@ export const formValidationAction: ActionDefinition<FormValidationOptions, FormV
     let context: BrowserContext | null = null;
     let firstPage = true;
     try {
-      context = await prepareContext(await browser.newContext({ ...GUARDED_CONTEXT_OPTIONS, viewport: { width: 1280, height: 900 } }));
+      context = await prepareContext(await browser.newContext({ ...GUARDED_CONTEXT_OPTIONS, ...authContextOptions(ctx.settings), viewport: { width: 1280, height: 900 } }));
       await guard.install(context);
 
       for (const plan of plans) {

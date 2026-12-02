@@ -6,6 +6,7 @@ import { dismissCookieBanner } from "./cookieBanner";
 import { urlTemplate } from "./discovery/urlTemplate";
 import { prepareContext } from "./browserContext";
 import type { PageCollector } from "./actions/types";
+import type { StorageState } from "./auth/store";
 
 export interface CrawlOptions {
   seedUrl: string;
@@ -32,6 +33,8 @@ export interface CrawlOptions {
   maxPerTemplate?: number;
   /** Written into sitemap.json as-is (robots/sitemap summary from the discover action). */
   discovery?: DiscoveryInfo;
+  /** Login session (auth profile storageState) for the crawl's browser context. */
+  storageState?: StorageState;
 }
 
 const MAX_SKIPPED_LISTED = 500;
@@ -176,7 +179,7 @@ export async function crawlSite(opts: CrawlOptions, onEvent: (event: ExploreEven
 
   // Headless by default; "Watch" mode (headless: false) keeps v1's visible browser window.
   const browser = await chromium.launch({ headless: opts.headless ?? true });
-  const context = await prepareContext(await browser.newContext({ viewport: { width: 1280, height: 900 } }));
+  const context = await prepareContext(await browser.newContext({ viewport: { width: 1280, height: 900 }, ...(opts.storageState ? { storageState: opts.storageState } : {}) }));
   const page = await context.newPage();
 
   const known = new Map<string, Known>();

@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { request } from "playwright";
+import { authContextOptions } from "../../browserContext";
 import { checkUrl, hasHttpsDowngrade, isFragmentOnly, loadedWithoutRedirect, normalizeLink, runPool, UrlCheckResult } from "../../checks/links";
 import type { ExtractData } from "../../extract/types";
 import { redactUrl } from "../../safety/redact";
@@ -141,7 +142,7 @@ export const linksAction: ActionDefinition<LinksOptions, LinksData> = {
     let done = 0;
     ctx.progress(0, total, total ? `Checking ${total} link(s)` : "No links to request");
     const cache = new Map<string, Promise<UrlCheckResult>>();
-    const api = await request.newContext({ userAgent: USER_AGENT, ignoreHTTPSErrors: false });
+    const api = await request.newContext({ userAgent: USER_AGENT, ignoreHTTPSErrors: false, ...authContextOptions(ctx.settings) });
     try {
       await runPool(
         toRequest,

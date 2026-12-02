@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 .next/
 data/runs/
 data/last-run-results.json
@@ -15,3 +15,4 @@ data/fixtures/
 
 # Agent worktrees (each teammate works on its own branch; merged by the lead)
 .claude/worktrees/
+data/flows/
