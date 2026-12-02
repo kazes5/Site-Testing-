@@ -1,0 +1,12 @@
+Report specimen check (2026-12-02): axe-core, all rules and tags
+client 1400px light: violations=0 incomplete=1 passes=46 overflowX=0
+client 1400px dark: violations=0 incomplete=1 passes=46 overflowX=0
+client 390px light: violations=0 incomplete=1 passes=47 overflowX=0
+client 390px dark: violations=0 incomplete=1 passes=47 overflowX=0
+client PDF: 21 A4 pages (406 kB)
+technical 1400px light: violations=0 incomplete=2 passes=47 overflowX=0
+technical 1400px dark: violations=0 incomplete=2 passes=47 overflowX=0
+technical 390px light: violations=0 incomplete=2 passes=48 overflowX=0
+technical 390px dark: violations=0 incomplete=2 passes=48 overflowX=0
+technical PDF: 30 A4 pages (589 kB)
+total violations: 0
