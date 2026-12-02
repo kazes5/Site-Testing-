@@ -1,4 +1,5 @@
 import type { APIRequestContext, APIResponse } from "playwright";
+import type { PageRecord } from "../types";
 
 // Link checking helpers for the `links` action: URL normalisation, a manual redirect
 // follower (so every hop is recorded), HEAD with GET fallback, and a small worker pool with
@@ -32,6 +33,16 @@ export function isFragmentOnly(href: string, pageUrl: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * True when the crawl loaded the page's own URL with a 2xx and ended on the same URL, so
+ * there is no redirect chain to discover. PageRecord.finalUrl is set (Phase 3) only when the
+ * page ended somewhere else; both sides are compared after the crawler's normalisation.
+ */
+export function loadedWithoutRedirect(page: Pick<PageRecord, "url" | "finalUrl" | "status">): boolean {
+  if (page.status < 200 || page.status >= 300) return false;
+  return !page.finalUrl || normalizeLink(page.finalUrl) === normalizeLink(page.url);
 }
 
 export interface UrlCheckResult {

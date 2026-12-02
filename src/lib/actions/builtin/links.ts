@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { request } from "playwright";
-import { checkUrl, hasHttpsDowngrade, isFragmentOnly, normalizeLink, runPool, UrlCheckResult } from "../../checks/links";
+import { checkUrl, hasHttpsDowngrade, isFragmentOnly, loadedWithoutRedirect, normalizeLink, runPool, UrlCheckResult } from "../../checks/links";
 import type { ExtractData } from "../../extract/types";
 import { redactUrl } from "../../safety/redact";
 import type { Sitemap } from "../../types";
@@ -108,6 +108,12 @@ export const linksAction: ActionDefinition<LinksOptions, LinksData> = {
         results.set(t.url, page ? { ...base, status: page.status, finalUrl: t.url, ok: true, checkedWith: "crawl" } : { ...base, error: `matches the dangerous-action list (${verdict.matched})` });
         continue;
       }
+      if (page && loadedWithoutRedirect(page)) {
+        // The crawl loaded this exact URL with a 2xx and no redirect (PageRecord.finalUrl):
+        // a HEAD request would only repeat what we already know.
+        results.set(t.url, { ...base, status: page.status, finalUrl: t.url, ok: true, checkedWith: "crawl" });
+        continue;
+      }
       toRequest.push(t);
     }
 
@@ -129,9 +135,8 @@ export const linksAction: ActionDefinition<LinksOptions, LinksData> = {
       });
     }
 
-    // 3. Request the rest. Crawled pages that loaded fine are still requested once (HEAD,
-    // no redirects followed automatically): the crawl only knows the final status, not
-    // whether the link went through a redirect chain to get there.
+    // 3. Request the rest (HEAD, redirects followed by hand). Crawled pages only get here when
+    // the crawl saw a redirect (or a non-2xx status), because then the chain itself matters.
     const total = toRequest.length;
     let done = 0;
     ctx.progress(0, total, total ? `Checking ${total} link(s)` : "No links to request");
