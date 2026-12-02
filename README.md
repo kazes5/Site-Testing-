@@ -56,6 +56,15 @@ npm run fixture   # terminal 1: test site on http://127.0.0.1:4400/
 npm run dev       # terminal 2: the app on http://localhost:3000
 ```
 
+Or start both in the background with one command, and stop them again later:
+
+```bash
+./start.sh        # app + test site (./start.sh app or ./start.sh fixture for just one)
+./stop.sh         # stops them (same app / fixture options)
+```
+
+Logs go to `.run/app.log` and `.run/fixture.log`.
+
 1. **Map a site:** New run → URL `http://127.0.0.1:4400/` → preset "Map only" → tick the
    permission box → Start run. Watch the map grow, then check Pages, Forms and Exports.
 2. **Starter tests:** URL `http://127.0.0.1:4400/qa/` → preset "Starter tests". The site has

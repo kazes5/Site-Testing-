@@ -16,3 +16,4 @@ data/fixtures/
 # Agent worktrees (each teammate works on its own branch; merged by the lead)
 .claude/worktrees/
 data/flows/
+.run/
