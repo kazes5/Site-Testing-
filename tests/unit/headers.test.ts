@@ -6,7 +6,7 @@ import { RunManager } from "@/lib/runs/runManager";
 import { readRunState } from "@/lib/runs/runStore";
 import type { HeadersData } from "@/lib/actions/results";
 import type { Finding } from "@/lib/actions/types";
-import { cspWeaknesses, evaluatePage, parseCsp, parseSetCookie } from "@/lib/checks/headers";
+import { CHECKED_HEADERS, cspWeaknesses, evaluatePage, gradeHeaders, parseCsp, parseSetCookie } from "@/lib/checks/headers";
 import { startFixtureSite, FixtureSite } from "../fixtures/site";
 import { useTempDataDir } from "./helpers";
 
@@ -96,6 +96,32 @@ describe("headers on the fixture /qa/ section", () => {
     expect(result.findings.some((f) => f.locator === "cookie:prefs")).toBe(false);
   });
 
+  it("grades every checked header per page (HSTS n/a on http)", () => {
+    expect(page("/qa/secure-headers").grades).toEqual({
+      "content-security-policy": "ok",
+      "strict-transport-security": "n/a",
+      "x-frame-options": "ok",
+      "x-content-type-options": "ok",
+      "referrer-policy": "ok",
+      "permissions-policy": "ok",
+    });
+    expect(page("/qa/signup").grades).toEqual({
+      "content-security-policy": "missing",
+      "strict-transport-security": "n/a",
+      "x-frame-options": "missing",
+      "x-content-type-options": "missing",
+      "referrer-policy": "missing",
+      "permissions-policy": "missing",
+    });
+    for (const p of result.data.pages) {
+      expect(Object.keys(p.grades ?? {}).sort()).toEqual([...CHECKED_HEADERS].sort());
+      // a page with no findings has no missing/weak grade other than Permissions-Policy (no rule for it)
+      if (evaluatePage(p).length === 0) {
+        expect(Object.entries(p.grades!).filter(([h, g]) => h !== "permissions-policy" && (g === "missing" || g === "weak"))).toEqual([]);
+      }
+    }
+  });
+
   it("summarises the matrix", () => {
     const m = Object.fromEntries(result.summary.metrics.map((x) => [x.label, x.value]));
     expect(m["HTTPS"]).toBe(`0/${result.data.pages.length}`);
@@ -142,5 +168,41 @@ describe("header analysis helpers", () => {
         "headers:cookie-no-httponly:serious:auth_token",
       ].sort()
     );
+  });
+
+  it("grades headers: ok, missing, weak and n/a", () => {
+    const none = { "content-security-policy": null, "strict-transport-security": null, "x-frame-options": null, "x-content-type-options": null, "referrer-policy": null, "permissions-policy": null };
+    expect(gradeHeaders({ https: true, headers: none })).toEqual({
+      "content-security-policy": "missing",
+      "strict-transport-security": "missing",
+      "x-frame-options": "missing",
+      "x-content-type-options": "missing",
+      "referrer-policy": "missing",
+      "permissions-policy": "missing",
+    });
+    expect(
+      gradeHeaders({
+        https: true,
+        headers: {
+          "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'",
+          "strict-transport-security": "max-age=3600",
+          "x-frame-options": "ALLOW-FROM https://x.test",
+          "x-content-type-options": "sniff",
+          "referrer-policy": "unsafe-url",
+          "permissions-policy": "camera=()",
+        },
+      })
+    ).toEqual({
+      "content-security-policy": "weak",
+      "strict-transport-security": "weak",
+      "x-frame-options": "weak",
+      "x-content-type-options": "weak",
+      "referrer-policy": "weak",
+      "permissions-policy": "ok",
+    });
+    // frame-ancestors covers framing; a long HSTS is ok; blank values count as missing
+    const g = gradeHeaders({ https: true, headers: { ...none, "content-security-policy": "default-src 'self'; frame-ancestors 'none'", "strict-transport-security": "max-age=31536000; includeSubDomains", "referrer-policy": "  " } });
+    expect(g).toMatchObject({ "content-security-policy": "ok", "x-frame-options": "ok", "strict-transport-security": "ok", "referrer-policy": "missing" });
+    expect(gradeHeaders({ https: false, headers: { ...none, "strict-transport-security": "max-age=31536000" } })["strict-transport-security"]).toBe("n/a");
   });
 });

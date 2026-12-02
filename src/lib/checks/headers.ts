@@ -1,7 +1,7 @@
 // Pure analysis helpers for the `headers` action: CSP parsing, Set-Cookie flag parsing and
 // the per-page rule evaluation. No browser code here, so it is cheap to unit test.
 
-import type { HeaderCheckPage } from "../actions/results";
+import type { HeaderCheckPage, HeaderGrade } from "../actions/results";
 import { isSensitiveKey } from "../safety/redact";
 import type { Severity } from "../actions/types";
 
@@ -102,6 +102,46 @@ export function evaluatePage(page: HeaderCheckPage): HeaderViolation[] {
     if (!c.sameSite) v.push({ ruleId: "headers:cookie-no-samesite", severity: "minor", cookie: c.name });
   }
   return v;
+}
+
+/** HSTS max-age below this (180 days) is graded weak. */
+export const HSTS_MIN_MAX_AGE = 15_552_000;
+
+/**
+ * The backend verdict for every checked header of one page (Phase 3; the dashboard's header
+ * matrix shows it instead of guessing). Consistent with evaluatePage: a header that triggers
+ * a finding is "missing" or "weak". "n/a" = does not apply (HSTS on a plain-HTTP page).
+ * Beyond the findings: an HSTS max-age under 180 days and a Referrer-Policy that leaks full
+ * URLs are "weak", and a missing Permissions-Policy is "missing".
+ */
+export function gradeHeaders(page: Pick<HeaderCheckPage, "https" | "headers">): Record<string, HeaderGrade> {
+  const val = (name: string) => page.headers[name]?.trim() || null;
+  const grades: Record<string, HeaderGrade> = {};
+  const csp = val("content-security-policy");
+
+  grades["content-security-policy"] = !csp ? "missing" : cspWeaknesses(csp).length ? "weak" : "ok";
+
+  const hsts = val("strict-transport-security");
+  if (!page.https) grades["strict-transport-security"] = "n/a";
+  else if (!hsts) grades["strict-transport-security"] = "missing";
+  else {
+    const m = /max-age\s*=\s*"?(\d+)/i.exec(hsts);
+    grades["strict-transport-security"] = m && Number(m[1]) >= HSTS_MIN_MAX_AGE ? "ok" : "weak";
+  }
+
+  // frame-ancestors in the CSP supersedes X-Frame-Options (evaluatePage: no finding then).
+  const xfo = val("x-frame-options")?.toUpperCase() ?? null;
+  const frameAncestors = csp ? parseCsp(csp)["frame-ancestors"] : undefined;
+  grades["x-frame-options"] = xfo === "DENY" || xfo === "SAMEORIGIN" || frameAncestors ? "ok" : xfo ? "weak" : "missing";
+
+  const nosniff = val("x-content-type-options");
+  grades["x-content-type-options"] = !nosniff ? "missing" : nosniff.toLowerCase() === "nosniff" ? "ok" : "weak";
+
+  const referrer = val("referrer-policy")?.toLowerCase() ?? null;
+  grades["referrer-policy"] = !referrer ? "missing" : /unsafe-url|no-referrer-when-downgrade/.test(referrer) ? "weak" : "ok";
+
+  grades["permissions-policy"] = val("permissions-policy") ? "ok" : "missing";
+  return grades;
 }
 
 export const RULE_TEXT: Record<string, { title: string; description: string; recommendation: string }> = {
