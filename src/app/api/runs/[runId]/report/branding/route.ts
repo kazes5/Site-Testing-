@@ -13,8 +13,9 @@ export const runtime = "nodejs";
 type Ctx = { params: { runId: string } };
 
 const FINISHED: RunState["status"][] = ["completed", "completed_with_errors", "failed", "cancelled", "interrupted"];
-// A 200 kB logo is ~273 kB as base64, plus 3 × 200 + 1,000 characters of text and JSON.
-const MAX_BODY_BYTES = 300 * 1024;
+// A valid body is at most ~280 kB (a 200 kB logo is ~273 kB as base64, plus the text). Bodies
+// up to 1 MB are parsed so an oversized logo gets the field's 400 message; beyond that, 413.
+const MAX_BODY_BYTES = 1024 * 1024;
 
 function findRun(runId: string): RunState | NextResponse {
   const bad = invalidRunId(runId);

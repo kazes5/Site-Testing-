@@ -236,7 +236,7 @@ describe("/api/runs/<id>/report/branding", () => {
   }, 60_000);
 
   it("refuses bodies far over the logo limit with 413", async () => {
-    const res = await putB(DONE, { logoDataUrl: `data:image/png;base64,${"A".repeat(400 * 1024)}` });
+    const res = await putB(DONE, { logoDataUrl: `data:image/png;base64,${"A".repeat(1100 * 1024)}` });
     expect(res.status).toBe(413);
   });
 
