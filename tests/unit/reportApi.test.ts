@@ -180,7 +180,7 @@ describe("/api/runs/<id>/report/branding", () => {
   it("404s for unknown runs and starts empty", async () => {
     expect((await getB(UNKNOWN)).status).toBe(404);
     expect((await putB(UNKNOWN, {})).status).toBe(404);
-    expect(await (await getB(DONE)).json()).toEqual({ branding: null });
+    expect(await (await getB(DONE)).json()).toEqual({});
   });
 
   it("saves valid branding, regenerates the report and returns it", async () => {
@@ -194,7 +194,7 @@ describe("/api/runs/<id>/report/branding", () => {
     const model = JSON.parse(fs.readFileSync(reportFile("report.json"), "utf-8")) as ReportModel;
     expect(model.generatedAt).toBe(body.generatedAt);
     expect(model.branding).toEqual(body.branding);
-    expect(await (await getB(DONE)).json()).toEqual({ branding: body.branding });
+    expect(await (await getB(DONE)).json()).toEqual(body.branding);
     expect(events(DONE).filter((e) => e.type === "report_ready").pop()).toMatchObject({ generatedAt: body.generatedAt });
   }, 60_000);
 
@@ -203,7 +203,7 @@ describe("/api/runs/<id>/report/branding", () => {
     expect((await res.json()).branding).toEqual({ clientName: "ACME" });
     await putB(DONE, {});
     expect(fs.existsSync(reportFile("branding.json"))).toBe(false);
-    expect(await (await getB(DONE)).json()).toEqual({ branding: null });
+    expect(await (await getB(DONE)).json()).toEqual({});
   }, 60_000);
 
   it("rejects SVG, oversized or fake logos, long text, wrong types and unknown fields", async () => {
@@ -231,7 +231,7 @@ describe("/api/runs/<id>/report/branding", () => {
       expect(json.errors.length).toBeGreaterThan(0);
       expect(json.error).toMatch(error);
     }
-    expect(await (await getB(DONE)).json()).toEqual({ branding: { clientName: "Keep me" } }); // unchanged
+    expect(await (await getB(DONE)).json()).toEqual({ clientName: "Keep me" }); // unchanged
     expect((await putB(DONE, { intro: "x".repeat(1000), clientName: "y".repeat(200) })).status).toBe(200); // limits are inclusive
   }, 60_000);
 

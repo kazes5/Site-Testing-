@@ -68,7 +68,9 @@ export async function renderReportHtml(model: ReportModel, edition: Edition, opt
     `<style>${css}</style>`,
     "</head>",
     "<body>",
+    "<main>", // landmark for the exported file (the template's root is an <article>)
     body,
+    "</main>",
     "</body>",
     "</html>",
     "",
