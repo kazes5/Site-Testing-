@@ -2,7 +2,7 @@
 import fs from "fs";
 import path from "path";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup } from "./ssr";
 import { ReportDocument } from "../template/ReportDocument";
 import type { Edition, ReportModel } from "../types";
 import { embedImages } from "./assets";
