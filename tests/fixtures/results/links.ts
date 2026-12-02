@@ -1,5 +1,5 @@
 import type { LinkCheck, LinksData } from "../../../src/lib/actions/results";
-import type { ActionResult } from "../../../src/components/results/types";
+import type { ActionResultResponse as ActionResult } from "../../../src/lib/actions/results";
 import { SAMPLE_PAGES, finding, result, u } from "./common";
 
 const ALL_PAGES = Object.keys(SAMPLE_PAGES).filter((id) => id !== "qa-missing" && id !== "qa-server-error");

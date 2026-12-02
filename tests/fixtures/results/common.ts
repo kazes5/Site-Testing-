@@ -2,7 +2,7 @@
 // site's /qa/ section (tests/fixtures/site.ts), plus a few extra cases (a weak header, an AI
 // analysis error) so every UI state has data.
 import type { ActionSummary, Finding, FindingInput, Severity } from "../../../src/lib/actions/types";
-import type { ActionResult } from "../../../src/components/results/types";
+import type { ActionResultResponse as ActionResult } from "../../../src/lib/actions/results";
 
 export const SAMPLE_RUN_ID = "run-1764581400000-a1b2c3";
 export const SAMPLE_ORIGIN = "http://127.0.0.1:4173";

@@ -17,17 +17,36 @@ export interface LogLine {
   message: string;
 }
 
+/** The latest `report_ready` event since the run last (re)started. */
+export interface ReportStatus {
+  generatedAt: string;
+  error?: string;
+  seq: number;
+  ts: string;
+}
+
 export interface LiveRun {
   run: RunState | null;
   pages: LivePage[];
   extracted: Record<string, { forms: number; fields: number; elements: number }>;
   logs: LogLine[];
   findings: Finding[];
+  /** Latest report_ready for the current run attempt; null until one arrives, reset on Resume. */
+  report: ReportStatus | null;
+  /** True once the hook has looked past the run's terminal status for report_ready at least once. */
+  reportChecked: boolean;
+  /** True once the hook stopped waiting for report_ready (e.g. a run from before reports existed). */
+  reportWaitOver: boolean;
   ended: boolean;
   error: string | null;
 }
 
-const TERMINAL = ["completed", "completed_with_errors", "failed", "cancelled", "interrupted"];
+export const TERMINAL = ["completed", "completed_with_errors", "failed", "cancelled", "interrupted"];
+
+/** Back-off between follow-up connections while waiting for report_ready (about 2 minutes in all). */
+const FOLLOW_DELAYS_MS = [500, 1000, 1500, 2000, 3000, 4000, 5000, 8000, 10000, 10000, 15000, 15000, 15000, 15000];
+
+const EMPTY: LiveRun = { run: null, pages: [], extracted: {}, logs: [], findings: [], report: null, reportChecked: false, reportWaitOver: false, ended: false, error: null };
 
 function apply(state: LiveRun, e: RunEvent): LiveRun {
   const run = state.run ? { ...state.run } : null;
@@ -43,7 +62,10 @@ function apply(state: LiveRun, e: RunEvent): LiveRun {
         if (e.status === "running" && !run.startedAt) run.startedAt = e.ts;
         if (TERMINAL.includes(e.status)) run.finishedAt = e.ts;
       }
-      return { ...state, run };
+      // A non-terminal status after a report means the run was resumed: that report is stale.
+      return { ...state, run, report: TERMINAL.includes(e.status) ? state.report : null };
+    case "report_ready":
+      return { ...state, report: { generatedAt: e.generatedAt, error: e.error, seq: e.seq, ts: e.ts }, reportChecked: true };
     case "action_status":
       updateAction(e.actionId, (a) => {
         a.status = e.status;
@@ -91,9 +113,14 @@ function apply(state: LiveRun, e: RunEvent): LiveRun {
  * Subscribes to a run's event stream (replayed from the start, then live) and folds it into
  * dashboard state. Events are applied in batches so a long replay renders once, not
  * thousands of times.
+ *
+ * The server ends the stream at the run's terminal status, but the report is built after
+ * that and announced by a later `report_ready` event. So once the stream ends without one,
+ * the hook reconnects from the last event it saw a few times (backing off, about 2 minutes in
+ * all) until it arrives; `reportWaitOver` turns true when it gives up.
  */
 export function useRunEvents(runId: string) {
-  const [state, setState] = useState<LiveRun>({ run: null, pages: [], extracted: {}, logs: [], findings: [], ended: false, error: null });
+  const [state, setState] = useState<LiveRun>(EMPTY);
   const queue = useRef<RunEvent[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [generation, setGeneration] = useState(0);
@@ -118,24 +145,60 @@ export function useRunEvents(runId: string) {
   useEffect(() => {
     let source: EventSource | null = null;
     let cancelled = false;
-    setState({ run: null, pages: [], extracted: {}, logs: [], findings: [], ended: false, error: null });
-    refetch().then(() => {
+    let lastSeq = 0;
+    let terminal = false;
+    let reportSeen = false; // a report_ready after the latest (re)start of the run
+    let follow = 0; // follow-up connections made while waiting for report_ready
+    let followTimer: ReturnType<typeof setTimeout> | null = null;
+    setState(EMPTY);
+
+    const waitForReport = () => {
+      if (cancelled || reportSeen) return;
+      if (follow >= FOLLOW_DELAYS_MS.length) {
+        setState((s) => ({ ...s, reportWaitOver: true }));
+        return;
+      }
+      followTimer = setTimeout(() => open(lastSeq), FOLLOW_DELAYS_MS[follow++]);
+    };
+
+    const open = (since: number) => {
       if (cancelled) return;
-      source = new EventSource(`/api/runs/${runId}/events?since=0`);
-      source.onmessage = (msg) => {
-        queue.current.push(JSON.parse(msg.data));
+      const es = new EventSource(`/api/runs/${runId}/events?since=${since}`);
+      source = es;
+      es.onmessage = (msg) => {
+        const e = JSON.parse(msg.data) as RunEvent;
+        lastSeq = Math.max(lastSeq, e.seq);
+        if (e.type === "run_status") {
+          terminal = TERMINAL.includes(e.status);
+          if (!terminal) reportSeen = false;
+        }
+        if (e.type === "report_ready") reportSeen = true;
+        queue.current.push(e);
         if (!timer.current) timer.current = setTimeout(flush, 120);
+        // A follow-up stream stays open after replaying; once the report is in, nothing else is expected.
+        if (e.type === "report_ready" && terminal && since > 0) {
+          es.close();
+          flush();
+        }
       };
-      source.addEventListener("end", () => {
-        source?.close();
+      es.addEventListener("end", () => {
+        es.close();
         flush();
-        refetch().then(() => setState((s) => ({ ...s, ended: true })));
+        terminal = true;
+        refetch().then(() => {
+          // A follow-up stream that ended means everything after the terminal status was seen.
+          setState((s) => ({ ...s, ended: true, reportChecked: s.reportChecked || since > 0 }));
+          waitForReport();
+        });
       });
-    });
+    };
+
+    refetch().then(() => open(0));
     return () => {
       cancelled = true;
       source?.close();
       if (timer.current) clearTimeout(timer.current);
+      if (followTimer) clearTimeout(followTimer);
       queue.current = [];
     };
   }, [runId, refetch, flush, generation]);

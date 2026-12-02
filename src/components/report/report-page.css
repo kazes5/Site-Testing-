@@ -1,0 +1,52 @@
+/*
+ * The in-app report page (/runs/<id>/report): header, edition switch, downloads and the
+ * branding form around the report document. Tokens only (docs/ui/GUIDELINES.md §1), so both
+ * themes work. The document itself is styled by src/lib/report/template/report.css
+ * (scoped under .report-doc, with its own light paper palette).
+ */
+.rp-header { margin-bottom: var(--space-4); }
+.rp-back { margin: 0 0 var(--space-1_5); font-size: var(--text-sm); }
+.rp-back a { display: inline-flex; align-items: center; min-height: var(--target-min); }
+.rp-title { font-size: var(--text-xl); margin: 0; overflow-wrap: anywhere; }
+.rp-meta { margin: 0; }
+
+.rp-toolbar {
+  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+  gap: var(--space-4) var(--space-8); margin-bottom: var(--space-4);
+}
+.rp-label {
+  display: block; font-size: var(--text-xs); font-family: var(--font-mono); text-transform: uppercase;
+  letter-spacing: 0.04em; color: var(--ink-dim); margin-bottom: var(--space-1_5);
+}
+
+.rp-editions { min-width: 0; }
+.rp-edition-links { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
+.chip.rp-edition { display: inline-flex; align-items: center; text-decoration: none; }
+.chip.rp-edition[aria-current="true"] { background: var(--ink); color: var(--ink-inverse); border-color: var(--ink); }
+.rp-edition-note { display: block; margin-top: var(--space-1_5); }
+
+.rp-downloads { min-width: 0; }
+.rp-download-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1_5); }
+.rp-download-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1_5); }
+.rp-download-group { font-size: var(--text-sm); color: var(--ink-dim); min-width: 8.5em; }
+.button-link.rp-download { padding: var(--space-0_5) var(--space-2_5); font-size: var(--text-sm); font-family: var(--font-mono); text-decoration: none; }
+
+.rp-branding-panel { margin-bottom: var(--space-4); }
+.rp-branding { max-width: 720px; }
+.rp-branding-note { margin-bottom: var(--space-3); }
+.rp-branding input[type="file"] { width: 100%; }
+.rp-logo-preview { margin: var(--space-2) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.rp-logo-preview img {
+  display: block; max-width: 200px; max-height: 80px; width: auto; height: auto;
+  padding: var(--space-2); background: var(--surface); border: var(--border-width) solid var(--line);
+  border-radius: var(--radius);
+}
+.rp-logo-preview figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+
+.rp-error-detail { font-family: var(--font-mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.rp-document { min-width: 0; }
+
+@media (max-width: 640px) {
+  .rp-toolbar { flex-direction: column; }
+  .rp-download-group { min-width: 100%; }
+}

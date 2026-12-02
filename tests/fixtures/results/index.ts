@@ -3,7 +3,7 @@
 // Used by the dev preview page (/dev/results) and by the frontend screenshot script.
 import type { RunState } from "../../../src/lib/runs/types";
 import type { AppSettings } from "../../../src/lib/safety/settings";
-import type { ActionResult } from "../../../src/components/results/types";
+import type { ActionResultResponse as ActionResult } from "../../../src/lib/actions/results";
 import { SAMPLE_ORIGIN, SAMPLE_PAGES, SAMPLE_RUN_ID } from "./common";
 import { smokeResult } from "./smoke";
 import { linksResult } from "./links";
