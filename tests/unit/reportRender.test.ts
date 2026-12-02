@@ -9,48 +9,11 @@ import { renderReportPdf } from "@/lib/report/render/pdf";
 import { csvCell, renderFindingsCsv, renderTestsCsv, toCsv } from "@/lib/report/render/csv";
 import { renderGraphImage } from "@/lib/report/render/graphImage";
 import { BLANK_IMAGE, embedImages } from "@/lib/report/render/assets";
-import { INJECTION_TITLE, SAMPLE_HOST, makePng, pngSize, sampleFindings, sampleModel, writeRunFolder } from "./reportRenderSample";
+import { INJECTION_TITLE, SAMPLE_HOST, makePng, parseCsv, pdfPageCount, pngSize, sampleFindings, sampleModel, writeRunFolder } from "./reportRenderSample";
 
 // tsconfig has "jsx": "preserve" (Next compiles JSX); vitest's esbuild falls back to the
 // classic runtime, so template modules need a global React when rendered in tests.
 (globalThis as unknown as { React: typeof React }).React = React;
-
-/** Minimal RFC 4180 parser for checking the exports. */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ",") {
-      row.push(cell);
-      cell = "";
-    } else if (c === "\r" && text[i + 1] === "\n") {
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = "";
-      i++;
-    } else cell += c;
-  }
-  if (cell || row.length) {
-    row.push(cell);
-    rows.push(row);
-  }
-  return rows;
-}
-
-export function pdfPageCount(pdf: Buffer): number {
-  return (pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
-}
 
 /** Width/height from a JPEG's SOF marker. */
 function jpegSize(buf: Buffer): { width: number; height: number } {
@@ -174,7 +137,7 @@ describe("renderReportPdf", () => {
     expect(pdfPageCount(pdf)).toBeGreaterThanOrEqual(1);
   }, 60_000);
 
-  it("paginates long content with the header and footer on every page", async () => {
+  it("paginates long content across A4 pages", async () => {
     const rows = Array.from({ length: 400 }, (_, i) => `<p>Finding row ${i}</p>`).join("");
     const html = `<!doctype html><html><body><article class="report-doc">${rows}</article></body></html>`;
     const pdf = await renderReportPdf(sampleModel({ runId }), "technical", { runDir, html });
