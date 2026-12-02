@@ -191,3 +191,98 @@ export interface RunSuiteData {
   records: TestRecord[];
   stats: { passed: number; failed: number; skipped: number; durationMs: number };
 }
+
+// ---------- a11y (page collector on discover, Phase 5) ----------
+export interface A11yViolation {
+  rule: string; // axe rule id, e.g. "image-alt"
+  impact: "critical" | "serious" | "moderate" | "minor";
+  help: string;
+  helpUrl: string;
+  nodes: number;
+  targets: string[]; // first 5 selectors
+}
+export interface KeyboardResult {
+  focusable: number;
+  reached: number;
+  unreachable: string[]; // first 10 selectors
+  noVisibleFocus: string[]; // first 10 selectors
+  trapped: string | null;
+}
+export interface A11yPage {
+  pageId: string;
+  url: string;
+  violations: A11yViolation[];
+  keyboard: KeyboardResult | null;
+  error?: string;
+}
+export interface A11yData {
+  tags: string[];
+  pages: A11yPage[];
+}
+
+// ---------- performance (page collector on discover, Phase 5) ----------
+export interface PerfMetrics {
+  ttfbMs: number | null;
+  domContentLoadedMs: number | null;
+  loadMs: number | null;
+  lcpMs: number | null;
+  cls: number | null;
+  transferBytes: number;
+  requests: number;
+}
+export type PerfGrade = "good" | "needs-improvement" | "poor";
+export interface PerfPage {
+  pageId: string;
+  url: string;
+  metrics: PerfMetrics | null;
+  grades: Partial<Record<keyof PerfMetrics, PerfGrade>>;
+  error?: string;
+}
+export interface PerformanceData {
+  pages: PerfPage[];
+}
+
+// ---------- responsive (site action, Phase 5) ----------
+export type BrowserName = "chromium" | "firefox" | "webkit";
+export interface DeviceSize {
+  name: "phone" | "tablet" | "desktop";
+  width: number;
+  height: number;
+}
+export interface ResponsiveCell {
+  pageId: string;
+  url: string;
+  browser: BrowserName;
+  device: DeviceSize["name"];
+  overflowPx: number;
+  offenders: string[]; // first 3 selectors
+  jsErrors: string[]; // first 5, redacted
+  screenshot?: string; // run-relative
+  error?: string;
+}
+export interface ResponsiveData {
+  browsers: BrowserName[];
+  skippedBrowsers: { browser: BrowserName; reason: string }[];
+  devices: DeviceSize[];
+  cells: ResponsiveCell[];
+}
+
+// ---------- visual (page collector on discover, Phase 5) ----------
+export type VisualStatus = "baseline-created" | "unchanged" | "changed" | "size-changed" | "new-page" | "missing-page" | "error";
+export interface VisualPage {
+  key: string; // path + search
+  pageId?: string;
+  url: string;
+  status: VisualStatus;
+  diffRatio?: number;
+  current?: string; // run-relative (actions/visual/shots/<file>)
+  baseline?: string; // file name inside the baseline run's actions/visual/shots/
+  diff?: string; // run-relative (actions/visual/diffs/<file>)
+  error?: string;
+}
+export interface VisualData {
+  baselineRunId: string | null;
+  threshold: number;
+  maxDiffRatio: number;
+  pages: VisualPage[];
+}

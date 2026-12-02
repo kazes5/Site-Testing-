@@ -192,3 +192,17 @@ dialog.rx-dialog::backdrop { background: color-mix(in srgb, var(--code-bg) 55%, 
   .rx-session-forms { grid-template-columns: 1fr; }
 }
 .rx-saved { color: var(--ok); font-family: var(--font-mono); font-size: var(--text-sm); }
+
+/* ---------- Phase 5 non-functional views ---------- */
+.rx-note { margin: var(--space-1_5) 0; font-size: var(--text-sm); }
+.rx-resp-cell .detail-label, .rx-vis-fig .detail-label { font-size: var(--text-sm); margin: 0 0 var(--space-1); }
+.rx-grade { white-space: nowrap; }
+.rx-grade-poor { font-weight: 700; }
+.rx-grade-needs-improvement { font-weight: 600; }
+.rx-resp-page, .rx-vis-page { margin-top: var(--space-5); }
+.rx-resp-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.rx-resp-cell { min-width: 0; }
+.rx-resp-shot { display: block; width: 100%; max-height: 320px; object-fit: contain; object-position: top; border: var(--border-width) solid var(--line); background: var(--surface-placeholder); }
+.rx-vis-row { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.rx-vis-fig { margin: 0; min-width: 0; }
+.rx-vis-shot { display: block; width: 100%; height: auto; border: var(--border-width) solid var(--line); background: var(--surface-placeholder); }

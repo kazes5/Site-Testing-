@@ -285,18 +285,85 @@ function appPage(path: string, query: URLSearchParams, loggedIn: boolean): { sta
   }
 }
 
+
+// ---------- Phase 5 non-functional section (/qa/nf/...) ----------
+// Not linked from /qa/ (existing ground-truth counts stay unchanged). Seed `${site.url}qa/nf/`.
+//
+// Ground truth:
+// - /qa/nf/a11y: <img> without alt, #aaa-on-#fff text, unlabeled <input name="q">, empty
+//   <button>, <div role="button" onclick> without tabindex (keyboard-unreachable), and a link
+//   with class "nofocus" whose :focus style removes the outline (no visible focus)
+// - /qa/nf/clean: accessible, no overflow (negative control)
+// - /qa/nf/slow: responds after 1200 ms; loads /qa/nf/heavy.js (2,200,000 bytes)
+// - /qa/nf/wide: a 1000px-wide block → overflows at 390 and 768, not at 1366
+// - /qa/nf/changing: a 300×200 block, #2a6 (variant "a", default) or #c33 (variant "b"), plus
+//   <time id="now"> holding Date.now() (different on every load; mask it)
+// - /qa/nf/pixel.png: valid 1×1 PNG
+const NF_PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const NF_HEAVY_JS = Buffer.alloc(2_200_000, "/");
+NF_HEAVY_JS.fill("\n", 999, 1000);
+const nfLayout = (title: string, body: string, head = "") =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>${head}</head><body><main>${body}</main></body></html>`;
+
+function nfPage(path: string, variant: "a" | "b"): { body: string | Buffer; type?: string; delayMs?: number } | null {
+  switch (path.replace(/\/$/, "") || "/") {
+    case "/qa/nf":
+      return {
+        body: nfLayout(
+          "Non-functional checks",
+          `<h1>Non-functional checks</h1><ul>${["a11y", "clean", "slow", "changing", "wide"].map((p) => `<li><a href="/qa/nf/${p}">${p}</a></li>`).join("")}</ul>`
+        ),
+      };
+    case "/qa/nf/a11y":
+      return {
+        body: nfLayout(
+          "Accessibility problems",
+          `<h1>Accessibility problems</h1>
+           <img src="/qa/nf/pixel.png" width="20" height="20">
+           <p style="color:#aaa;background:#fff">Low contrast text that is hard to read.</p>
+           <input name="q">
+           <button></button>
+           <div role="button" onclick="this.textContent='clicked'">Fake button</div>
+           <p><a href="/qa/nf/clean" class="nofocus">Link without a visible focus</a></p>`,
+          "<style>.nofocus:focus{outline:none}</style>"
+        ),
+      };
+    case "/qa/nf/clean":
+      return { body: nfLayout("Clean page", `<h1>Clean page</h1><p>Nothing wrong here.</p><p><a href="/qa/nf/">Back to the list</a></p>`) };
+    case "/qa/nf/slow":
+      return { body: nfLayout("Slow page", `<h1>Slow page</h1><p>Slow server, heavy script.</p>`, `<script src="/qa/nf/heavy.js"></script>`), delayMs: 1200 };
+    case "/qa/nf/heavy.js":
+      return { body: NF_HEAVY_JS, type: "text/javascript" };
+    case "/qa/nf/wide":
+      return { body: nfLayout("Wide page", `<h1>Wide page</h1><div class="wide" style="width:1000px;height:40px;background:#ddd">Too wide for phones</div>`) };
+    case "/qa/nf/changing":
+      return {
+        body: nfLayout(
+          "Changing page",
+          `<h1>Changing page</h1><div id="block" style="width:300px;height:200px;background:${variant === "a" ? "#2a6" : "#c33"}"></div><p>Loaded at <time id="now">${Date.now()}</time></p>`
+        ),
+      };
+    case "/qa/nf/pixel.png":
+      return { body: NF_PIXEL, type: "image/png" };
+    default:
+      return null;
+  }
+}
+
 export interface FixtureSite {
   url: string; // with trailing slash
   close(): Promise<void>;
   requests: string[]; // "METHOD /path" for every request
   mutations: string[]; // "METHOD /path" for every non-GET/HEAD request
   dangerousHits: string[]; // requests to /qa/account/delete or /qa/logout
+  setVisualVariant(v: "a" | "b"): void; // /qa/nf/changing block colour (default "a")
 }
 
 export async function startFixtureSite(port = 0): Promise<FixtureSite> {
   const requests: string[] = [];
   const mutations: string[] = [];
   const dangerousHits: string[] = [];
+  let variant: "a" | "b" = "a";
   let base = "";
   const server = http.createServer((req, res) => {
     const path = (req.url ?? "/").split("?")[0];
@@ -346,6 +413,18 @@ export async function startFixtureSite(port = 0): Promise<FixtureSite> {
       res.statusCode = page ? page.status ?? 200 : 404;
       for (const [k, v] of Object.entries(page?.headers ?? {})) res.setHeader(k, v);
       res.end(page ? page.body : appLayout("Not found", "<h1>404</h1>"));
+      return;
+    }
+
+    if (path === "/qa/nf" || path.startsWith("/qa/nf/")) {
+      const nf = req.method === "GET" || req.method === "HEAD" ? nfPage(path, variant) : null;
+      const send = () => {
+        res.statusCode = nf ? 200 : 404;
+        res.setHeader("content-type", nf?.type ?? "text/html; charset=utf-8");
+        res.end(nf ? nf.body : nfLayout("Not found", "<h1>404</h1>"));
+      };
+      if (nf?.delayMs) setTimeout(send, nf.delayMs);
+      else send();
       return;
     }
 
@@ -408,6 +487,9 @@ export async function startFixtureSite(port = 0): Promise<FixtureSite> {
     requests,
     mutations,
     dangerousHits,
+    setVisualVariant: (v) => {
+      variant = v;
+    },
     close: () => new Promise((r) => server.close(() => r())),
   };
 }

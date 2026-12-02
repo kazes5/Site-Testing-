@@ -92,6 +92,38 @@ const ENTRIES: ActionCatalogEntry[] = [
       "The response headers of every crawled page were compared with widely recommended settings: https, Strict-Transport-Security, Content-Security-Policy (present and not trivially weak), X-Frame-Options or frame-ancestors, X-Content-Type-Options, Referrer-Policy, and the Secure, HttpOnly and SameSite flags of cookies (cookie names only; values are never recorded). This is a passive configuration review, not a penetration test.",
   },
   {
+    id: "a11y",
+    category: "Non-functional",
+    method:
+      "Checks every mapped page against automated accessibility rules (WCAG A and AA) and tries to use each page with the keyboard alone.",
+    methodology:
+      "While each page was loaded during the crawl, the axe-core rule engine checked it against WCAG 2.1 A and AA (AAA when enabled): contrast, labels, names of buttons, links and images, structure and similar rules. A keyboard pass then pressed Tab through the page and recorded which interactive elements received focus, whether the focus was visible, and whether it got stuck. Automated checks cover only part of WCAG; dialogs opened by clicking, and content behind logins not used for the run, were not checked.",
+  },
+  {
+    id: "performance",
+    category: "Non-functional",
+    method:
+      "Measures how fast every mapped page loads: server response time, when the main content appears, whether content jumps, and how much data the page downloads.",
+    methodology:
+      "While each page was loaded during the crawl, the browser's own timing data was read: time to first byte, DOMContentLoaded and load times, Largest Contentful Paint and Cumulative Layout Shift, bytes transferred and the number of requests. Values were graded against Google's Core Web Vitals thresholds. These are single, unthrottled visits from the testing machine, not measurements from real visitors; responsiveness to clicks (INP) and a full Lighthouse audit were not included.",
+  },
+  {
+    id: "responsive",
+    category: "Non-functional",
+    method:
+      "Opens the pages at phone, tablet and desktop sizes, in more than one browser where available, and checks that they fit the screen and work everywhere.",
+    methodology:
+      "Up to the configured number of mapped pages were opened at 390×844 (phone), 768×1024 (tablet) and 1366×768 (desktop) in Chromium, and in Firefox and WebKit (Safari's engine) when those browsers were installed on the testing machine. Each page was checked for horizontal scrolling and script errors, and a screenshot was saved. Browser emulation is close to, but not the same as, real phones and tablets; flows behind clicks were not replayed at each size.",
+  },
+  {
+    id: "visual",
+    category: "Non-functional",
+    method:
+      "Compares a screenshot of every page with the same page in an earlier test run, to catch layout or style changes nobody intended.",
+    methodology:
+      "During the crawl a full-page screenshot was taken of each page (with configured areas such as clocks or carousels masked) and compared pixel by pixel with the same page in the baseline run: the latest earlier run of the same site that included this check, unless a specific run was chosen. Pages that differ by more than the configured share of pixels are reported, with baseline, current and difference images. The first run only records the baseline. Content that changes on every visit and is not masked shows up as a difference.",
+  },
+  {
     id: "ai-plan",
     category: "Suite",
     method: "Asks an AI model to suggest test cases for each page from its screenshot, buttons, links and forms.",
