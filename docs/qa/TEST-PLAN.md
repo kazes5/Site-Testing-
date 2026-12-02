@@ -1,3 +1,157 @@
+# Test plan (QA)
+
+Phase 3 (report) comes first; the Phase 2 plan (Starter tests, safety, dashboard) follows unchanged
+under "Phase 2 test plan" and still applies.
+
+# Phase 3 test plan: the report
+
+Owner: QA engineer. Covers the Phase 3 exit criterion (`docs/phase3/BRIEF.md`): *a Starter-tests
+run on the fixture `/qa/` section produces both editions in all formats; the numbers match the
+action results; no secrets in any output; the client edition has no technical identifiers; the
+PDF has more than one page; axe reports no violations on the in-app report in both editions and
+both themes*, plus the theme toggle.
+
+Contracts under test: `src/lib/report/{types,rules,index}.ts`, `src/lib/runs/index.ts`
+(`buildReportAfterRun`, `report_ready`), `src/lib/runs/types.ts`, `src/lib/actions/results.ts`,
+and the API in the brief (`GET/POST /api/runs/<id>/report`, `GET/PUT /api/runs/<id>/report/branding`).
+
+## P3.1 Risks
+
+| # | Risk | Covered by |
+|---|---|---|
+| P1 | Report numbers disagree with the action results (counts, tests, top issues) | `AT/reportModel` |
+| P2 | Technical identifiers (rule ids, `role=`/CSS locators, request lines, stack traces) reach a client | `AT/reportFormats` (HTML markup + PDF text), e2e `report.spec` (in-app markup) |
+| P3 | Secrets in a report (cookie value, typed passwords, Authorization/Cookie headers) | `AT/reportFormats › no secrets …` (every response, every file under `report/`) + credentials planted in a tampered run |
+| P4 | A CSV opened in a spreadsheet runs a formula, or breaks on quotes/newlines | `AT/reportFormats › hostile values …` |
+| P5 | Branding carries script (SVG logo, HTML in text) or bloats the report | `AT/reportApi › branding` (400s, escaping) |
+| P6 | No report for cancelled / resumed runs, or a stale one after regenerate | `AT/reportApi` |
+| P7 | Report page inaccessible (contrast in the dark theme, small screens) | e2e `report.spec › axe …` (8 combinations, 0 violations of any impact) |
+| P8 | The wrong theme flashes before hydration; the toggle crashes without localStorage | e2e `theme.spec` |
+
+## P3.2 Report ground truth (Starter tests on `/qa/`, read-only production host)
+
+The run is the Phase 2 Starter preset (§3 below): 6 actions, all `succeeded`, run `completed`,
+12 crawled pages, `/qa/logout` skipped as dangerous. The report must say:
+
+| Model field | Expected |
+|---|---|
+| `report_ready` | exactly one event, after the final `run_status`, no `error`; `generatedAt` == `report.json` |
+| `run` | `runId`, `url` = seed, `host` `127.0.0.1`, `hostLabel` `production`, `status` `completed`, `durationMs` > 0, `finalOrigin` = fixture origin, `toolVersion` = package.json version |
+| `safety` | `interactiveMode` `read-only`, no opt-ins, `confirmedHost` null, **`productionNotice` null** (nothing submitted or intrusive ran) |
+| `summary.findingCounts` | == Σ `summary.findingCounts` over every `actions/*/result.json` == counts of the findings by severity |
+| `summary.tests` | == Σ `summary.tests` over the actions == record statuses (smoke + form-validation); passed > 0, failed > 0 |
+| `summary.topIssues` | 1–10 entries, `rank` 1..n, `weight(severity) × pages` non-increasing (critical 5, serious 3, moderate 2, minor 1, info 0); each rule exists in the results with that severity; `pages` between the distinct pages its findings name and 12; no left-out rule (weight > 0) scores above the last one included (fewer than 10 → every weighted rule is listed); `plainTitle` without the rule id |
+| `summary.scores` | unique categories, 0–100 or null, `basis` text; Functional and Security non-null (Functional < 100); Accessibility / Performance null if present |
+| `summary.narrative` | `source: "template"` (the tests run without API keys), no rule ids |
+| `sections` | one per action of the run **in catalog order** (`createRegistry().list()`: discover, extract, smoke, links, form-validation, headers); status/label = run state; `method` text; metrics for the test actions; `tests` == the action's `summary.tests`; finding groups == exactly the action's rule ids, every catalog text field filled; visuals' files exist; form-validation has a table visual |
+| `RULES` | an entry for every rule id the run emitted |
+| `siteMap` | `pages` 12, `rows` = sitemap page ids, `/qa/missing` 404, `/qa/server-error` 500, `sources.sitemap` 0, `dangerousSkipped` lists `/qa/logout` (label "Sign out" when set), `notCrawled.dangerous` ≥ 1, `graphImage` → a PNG under `report/` |
+| `pages` (appendix) | one per crawled page (statuses match); every finding that names a `pageId` is listed on that page; `/qa/signup` form `signup` (POST, ≥ 5 fields, a required password field, no values); `/qa/account` lists `delete-account` |
+| `methodology` | a text per action of the run; ≥ 3 limits including the §6 known limits (real data / hidden states …) and the guard caveat |
+| `branding` | null until set |
+
+## P3.3 Edition rules
+
+| Content | Client edition (HTML markup without `<style>`, and PDF text) | Technical edition |
+|---|---|---|
+| Rule ids (every rule id in the results, e.g. `links:broken`) | **never** | every one |
+| Locators recorded by actions (`#signup-nv`, `cookie:sid`, `role=…[name=…]`, `… >> …`) | **never** | every one |
+| Request lines (`GET http…`, `POST /…`) | **never** | shown (redacted) for findings with `evidence.request` (checked with a planted request) |
+| Stack frames (`at fn (http://…:12:3)`) | **never** | allowed |
+| Plain titles of every finding group and top issue | yes | technical titles |
+| Per-page appendix | not required | every crawled page's path |
+| Branding (client name, prepared by, intro, logo) | on the cover, before the first `<h2>` | not required |
+
+Exports: `report-<edition>.html` is a complete, self-contained document (`<!doctype html>`,
+`<html lang>`, `<title>`, root `.report-doc[data-edition]`, no `<script src>`, no stylesheet links,
+no `url(http…)` or `@import`, every `<img>`/media `src` a `data:` URI, the site map embedded). PDF:
+`%PDF-`, A4 MediaBox (595 × 842 pt ± 3), more than one page, the host in the text at least once per
+page (header/footer), technical pages ≥ client pages. CSV/JSON are technical only.
+
+## P3.4 Test matrix
+
+### Acceptance (`tests/acceptance/report*.test.ts`, real runs through `getRunManager()`)
+
+| File | What |
+|---|---|
+| `reportModel.test.ts` | every row of §P3.2 (23 tests) |
+| `reportFormats.test.ts` | every format × edition through the route handler: 200 + content type; `download=1` → `attachment; filename=….<ext>`; json == `report.json`; renders cached as `report-{client,technical}.{html,pdf}`, `findings.csv`, `tests.csv`; unknown format/edition → 400; §P3.3 for HTML and PDF; CSV: strict RFC 4180 parse, equal column counts, findings.csv one row per finding with rule and severity columns, tests.csv one row per test record with a status column whose counts == `summary.tests` and every record id; no cell starts with `= + - @ TAB CR`; **no secrets** (`abc123`, every password typed by form-validation, Authorization/Cookie header values) in any response or file under `report/` (PDFs as extracted text); **tampered copy of the run**: formulas, `"`/`,`/newline and a request with `Authorization: Bearer …`, `Cookie: sid=abc123`, `?token=…` planted in `result.json` → CSV cells neutralised and round-tripped, the technical HTML shows a redacted `GET http…` line, the token and cookie value appear nowhere |
+| `reportApi.test.ts` | 404 for an unknown run (every format, POST, branding GET/PUT); bad run ids → 400/404; **409** for GET/POST while the run is `running`; **cancel** after discover → `cancelled`, one `report_ready`, model and sections carry the cancelled statuses, the client HTML names each action that didn't run and says so; **resume** → completes, second `report_ready`, newer `generatedAt`; `POST` → `{ generatedAt }` newer, `report.json` updated, the next GET renders from it; GET rebuilds a deleted `report.json`; **branding**: GET empty → PUT → `branding.json`, model and GET equal, report regenerated, the client cover shows the text (escaped: `<b>` never raw) and a PNG/JPEG data-URI image before the first `<h2>`, the client PDF has the client name; boundaries (200 / 200 / 1,000 characters, JPEG) accepted; rejected with `400 { error }` and branding unchanged: SVG (base64 and utf8), GIF, remote URL, `javascript:`, PNG > 200 kB, 201-character names, 1,001-character intro, a non-string, malformed JSON |
+
+### E2E (`tests/e2e/report.spec.ts`, `tests/e2e/theme.spec.ts`; helpers in `tests/e2e/theme.ts`)
+
+| Flow | Test |
+|---|---|
+| Starter run (API) → report ready → dashboard **Report** link/button → `/runs/<id>/report`, `.report-doc` shows the host | `report › open the report from the dashboard …` |
+| Edition switch: technical → URL `edition=technical`, `data-edition`, rule ids visible; reload keeps it; client → no rule ids / locators in the `.report-doc` markup; direct `?edition=technical` | `report › switch editions …` |
+| Download links for html×2, pdf×2, json, csv×2 (union over both edition views): accessible names mention the format; each 200 with the right content type and size; a real click download of the client PDF | `report › download every format …` |
+| Regenerate → POST 200, newer `generatedAt` | `report › regenerate …` |
+| Branding form: oversized logo refused in the browser; fill, logo preview, Save → PUT 200 → client cover shows it, kept after reload | `report › branding form …` |
+| axe (wcag2a/aa, 2.1 A/AA, 2.2 AA, best-practice), **0 violations of any impact**: client/technical × light/dark (`emulateMedia`) × 1400/390 px | `report › axe …` |
+| Theme: default system; dark chosen on a light OS → kept on `/`, `/runs`, `/settings` and reload; `data-theme` already `dark` when `<body>` is inserted and at the first animation frame, body background already the dark paper (no flash) | `theme › dark chosen …` |
+| Light chosen on a dark OS → first frame light | `theme › light chosen …` |
+| System follows the OS live and is remembered | `theme › system follows …` |
+| The `localStorage` getter throws → page loads, toggle works, no console error | `theme › … localStorage throws` |
+
+The existing fixture safety applies to every new test (settings reset, no mutation or dangerous hit
+on the fixture, strict global teardown); the report runs are read-only.
+
+## P3.5 Assumptions the implementation must match
+
+**API and model (dev A, dev B)**
+- Route modules `src/app/api/runs/[runId]/report/route.ts` (`GET`, `POST`) and
+  `src/app/api/runs/[runId]/report/branding/route.ts` (`GET`, `PUT`), handlers `(req: NextRequest, { params: { runId } })`.
+- The report routes use `getRunManager()` or `readRunState` (the tests run with the singleton; a
+  second `RunManager` would mark the active run interrupted).
+- Unknown `format` or `edition` → 400. The tests always pass `edition` for html/pdf.
+- `download=1` → `Content-Disposition: attachment; filename="….html|pdf|json|csv"` (CSV names contain `findings` / `tests`).
+- Branding `PUT` body is a `ReportBranding` (not wrapped); `GET`/`PUT` answer with the branding
+  object (a `{ branding }` wrapper is accepted too); `GET` before any branding → 200 with `null` or `{}`; 400 bodies have `error` (string).
+- "200 kB": the tests use about 1 kB (accepted) and about 270 kB (rejected), so decoded size or data-URL length both work.
+- `findings.csv`: one row per finding in the action results, with a rule-id column (header contains
+  "rule") and a severity column. `tests.csv`: one row per test record with the record id and a
+  `status` column (`passed` / `failed` / `skipped`). The formula prefix (e.g. `'`) keeps the original text after it.
+- The report redacts `evidence.request` (headers via `redactHeaders`/`redactDeep`, URLs via
+  `redactUrl`) and renders it in the technical edition as a request line `METHOD URL`.
+- Cover = everything before the first `<h2>` of the client HTML.
+- `RULES` has an entry for every rule id the Starter run emits; group text fields are non-empty.
+- `topIssues`: one entry per rule (and severity); `pages` = pages affected (not occurrences).
+- The form-validation section carries its case matrix as a `table` visual.
+
+**In-app markup (frontend, UI expert)**
+- Report root `.report-doc` with `data-edition="client|technical"` (the lead's stub contract), in the app as in exports.
+- Dashboard: a **link or button** whose accessible name starts with `Report` / `Open report` /
+  `View report`, shown once the report is ready, leading to `/runs/<id>/report`.
+- Edition switch: a labelled **radio group** (`role="radio"`, names starting "Client" / "Technical")
+  **or tabs** (`role="tab"`, same names, `aria-selected`). Choosing one updates `?edition=`; client
+  may be the default with no parameter.
+- Downloads: `<a>` elements with `href` `/api/runs/<id>/report?format=…[&edition=…]`; html/pdf links
+  carry `edition`, and the client and technical views together offer all seven; the accessible
+  name mentions the format (e.g. "PDF (client)", "Findings CSV"); `download=1` (or the `download`
+  attribute) so a click downloads.
+- A **Regenerate** button that POSTs to the report API.
+- Branding form fields labelled **Client name**, **Prepared by**, **Intro…**, **Logo** (file input),
+  submit button **Save** or **Save branding**; it may sit in a collapsed panel opened by a button or
+  `<summary>` containing "Branding". Logo preview `<img>` with a `data:image/png` or `blob:` src.
+  A logo over 200 kB is refused in the browser with visible text mentioning "200 kB" or "too large"
+  (no request: a 400 would log a console error, which fails every e2e test).
+- Theme control in the nav with an accessible name containing **Theme**: a `<select>` (System /
+  Light / Dark), a radio or button group, a menu button with menu items, or one cycling button.
+  `data-theme="light|dark"` on `<html>`; system = no attribute (or `system`). Applied by an inline
+  head script before `<body>`; the light/dark body background is `--paper` (`#f6f6f3` / `#121417`).
+
+## P3.6 How to run
+
+```bash
+npx vitest run --config vitest.acceptance.config.ts tests/acceptance/report*.test.ts
+npx playwright test --config playwright.e2e.config.ts tests/e2e/report.spec.ts tests/e2e/theme.spec.ts
+```
+
+PDF text is extracted by `tests/acceptance/reportHelpers.ts` (zlib + ToUnicode CMaps, no new
+package; checked against `pdftotext` on a Chromium PDF). Baselines: `docs/qa/BASELINE.md`.
+
+---
+
 # Phase 2 test plan (QA)
 
 Owner: QA engineer. Covers the Phase 2 exit criterion from `PLAN.md` §13: *the "Starter
