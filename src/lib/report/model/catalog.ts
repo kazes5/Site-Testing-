@@ -116,6 +116,14 @@ const ENTRIES: ActionCatalogEntry[] = [
       "Up to the configured number of mapped pages were opened at 390×844 (phone), 768×1024 (tablet) and 1366×768 (desktop) in Chromium, and in Firefox and WebKit (Safari's engine) when those browsers were installed on the testing machine. Each page was checked for horizontal scrolling and script errors, and a screenshot was saved. Browser emulation is close to, but not the same as, real phones and tablets; flows behind clicks were not replayed at each size.",
   },
   {
+    id: "visual",
+    category: "Non-functional",
+    method:
+      "Compares a screenshot of every page with the same page in an earlier test run, to catch layout or style changes nobody intended.",
+    methodology:
+      "During the crawl a full-page screenshot was taken of each page (with configured areas such as clocks or carousels masked) and compared pixel by pixel with the same page in the baseline run: the latest earlier run of the same site that included this check, unless a specific run was chosen. Pages that differ by more than the configured share of pixels are reported, with baseline, current and difference images. The first run only records the baseline. Content that changes on every visit and is not masked shows up as a difference.",
+  },
+  {
     id: "ai-plan",
     category: "Suite",
     method: "Asks an AI model to suggest test cases for each page from its screenshot, buttons, links and forms.",

@@ -579,6 +579,27 @@ export const RULES: Record<string, RuleInfo> = {
     recommendation: "Open the page in that browser and size and check for browser-specific redirects or errors.",
     defaultSeverity: "serious",
   },
+  // ---------- visual ----------
+  "visual:changed": {
+    id: "visual:changed",
+    title: "Visual change since baseline",
+    plainTitle: "Some pages look different than before",
+    whatItMeans: "The screenshots of these pages differ from the same pages in an earlier test run (the baseline).",
+    whyItMatters: "Unexpected visual changes after a release often mean broken styles, missing images or layout bugs; intended changes are fine.",
+    impact: "Some pages look different from the last approved version.",
+    recommendation: "Compare the baseline, current and diff images. If the change is intended, the next run uses this one as its baseline.",
+    defaultSeverity: "moderate",
+  },
+  "visual:size-changed": {
+    id: "visual:size-changed",
+    title: "Page size changed since baseline",
+    plainTitle: "Some pages got longer or shorter",
+    whatItMeans: "The full-page screenshots of these pages have a different size than in the baseline run, so content was added, removed or moved.",
+    whyItMatters: "This is often intended (new content), but can also mean a section disappeared or the layout broke.",
+    impact: "Some pages changed length since the last approved version.",
+    recommendation: "Check the side-by-side images and confirm the change was intended.",
+    defaultSeverity: "minor",
+  },
 };
 
 function humanizeRule(id: string): string {

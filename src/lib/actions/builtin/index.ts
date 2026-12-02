@@ -16,6 +16,7 @@ import { responsiveAction } from "./responsive";
 import { reviewAction } from "./review";
 import { runSuiteAction } from "./run-suite";
 import { smokeAction } from "./smoke";
+import { visualAction } from "./visual";
 
 /** Every built-in action, in catalog order (PLAN.md §2). */
 export function registerBuiltinActions(registry: ActionRegistry): ActionRegistry {
@@ -32,6 +33,7 @@ export function registerBuiltinActions(registry: ActionRegistry): ActionRegistry
   registry.register(a11yAction);
   registry.register(performanceAction);
   registry.register(responsiveAction);
+  registry.register(visualAction);
   registry.register(aiPlanAction);
   registry.register(reviewAction);
   registry.register(exportSuiteAction);
