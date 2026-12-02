@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "map": "tsx scripts/map.ts",
     "test:acceptance": "vitest run --config vitest.acceptance.config.ts",
-    "test:e2e": "playwright test --config playwright.e2e.config.ts"
+    "test:e2e": "playwright test --config playwright.e2e.config.ts",
+    "fixture": "tsx scripts/fixture.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.0",

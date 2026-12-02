@@ -293,7 +293,7 @@ export interface FixtureSite {
   dangerousHits: string[]; // requests to /qa/account/delete or /qa/logout
 }
 
-export async function startFixtureSite(): Promise<FixtureSite> {
+export async function startFixtureSite(port = 0): Promise<FixtureSite> {
   const requests: string[] = [];
   const mutations: string[] = [];
   const dangerousHits: string[] = [];
@@ -401,7 +401,7 @@ export async function startFixtureSite(): Promise<FixtureSite> {
     res.setHeader("content-type", "text/html; charset=utf-8");
     res.end(body ?? layout("Not found", "<h1>404</h1>"));
   });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  await new Promise<void>((r) => server.listen(port, "127.0.0.1", () => r()));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     url: `${base}/`,

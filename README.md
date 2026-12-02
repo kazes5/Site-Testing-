@@ -47,6 +47,37 @@ performance, security, map diffing and more) arrives in later phases and is show
 out in the picker. The AI test plan → generate → run tests flow from v1 lives at
 `/classic` until it moves onto runs in Phase 2.
 
+## Try it yourself (with the built-in test site)
+
+Run these in two terminals from the project folder:
+
+```bash
+npm run fixture   # terminal 1: test site on http://127.0.0.1:4400/
+npm run dev       # terminal 2: the app on http://localhost:3000
+```
+
+1. **Map a site:** New run → URL `http://127.0.0.1:4400/` → preset "Map only" → tick the
+   permission box → Start run. Watch the map grow, then check Pages, Forms and Exports.
+2. **Starter tests:** URL `http://127.0.0.1:4400/qa/` → preset "Starter tests". The site has
+   known broken links, a redirect chain, console errors, missing security headers, an insecure
+   cookie and a form without validation; see Findings, Tests and each action's tab. Forms stay
+   read-only, so the fixture terminal should print no "data-changing requests" line.
+3. **Report:** when a run finishes, click **Report**: switch client/technical, download the
+   PDF/HTML/CSV, try Edit branding.
+4. **Logged-in flows:** Settings → Login sessions → Import, paste
+   `[{"name":"qa_session","value":"demo-session","domain":"127.0.0.1","path":"/"}]`, name it
+   `qa-app`. New run → URL `http://127.0.0.1:4400/qa/app/dashboard` → "Log in with: qa-app" →
+   preset "Functional + flows" (add Fuzzing). The map shows the help dialog, the Activity tab
+   state, and "Sign out" / "Place order" in red as skipped; Fuzzing flags the Echo form.
+5. **Full mode:** Settings → Host labels → add `127.0.0.1` = demo, then rerun step 2 or 4. Now
+   valid form submits and "Add to cart" can go through, but dangerous buttons are still skipped.
+   Remove the label afterwards.
+6. **Your own site:** any site you own or may test. Live sites are read-only by default.
+   **Watch browser** shows the browser window. To log in, use Settings → Login sessions → Record:
+   a browser window opens; log in, then close it.
+
+The AI test plan (preset "Test generation") needs `ANTHROPIC_API_KEY` in `.env.local`.
+
 ## Command line
 
 ```bash
