@@ -407,7 +407,7 @@
    Narrow containers (in-app at phone width)
    ========================================================================== */
 
-@media (max-width: 720px) {
+@media screen and (max-width: 720px) {
   .report-doc { padding: 28px 16px 24px; font-size: 15px; }
   .report-doc .rd-cover-top { margin-bottom: 28px; }
   .report-doc .rd-title { font-size: 27px; }
@@ -449,7 +449,16 @@
   .report-doc h3 { font-size: 12pt; margin-top: 18pt; }
   .report-doc h4 { font-size: 10.5pt; }
   .report-doc .rd-title { font-size: 26pt; }
-  .report-doc .rd-cover-top { margin-bottom: 32pt; }
+  .report-doc .rd-cover { padding-bottom: 14pt; margin-bottom: 14pt; }
+  .report-doc .rd-cover-top { margin-bottom: 20pt; }
+  .report-doc .rd-facts { gap: 6pt 14pt; margin-bottom: 12pt; }
+  .report-doc .rd-facts dd { font-size: 9.5pt; }
+  .report-doc .rd-intro { margin-bottom: 12pt; }
+  .report-doc .rd-notice { margin-bottom: 12pt; padding: 8pt 12pt; }
+  .report-doc .rd-toc { padding: 8pt 12pt; font-size: 9pt; }
+  .report-doc .rd-toc ol { columns: 3; }
+  .report-doc .rd-toc li { padding: 0; }
+  .report-doc .rd-toc a { min-height: 0; }
   .report-doc .rd-narrative p, .report-doc .rd-intro, .report-doc .rd-subtitle { font-size: 11pt; }
 
   .report-doc h2, .report-doc h3, .report-doc h4, .report-doc caption, .report-doc .rd-section-head { break-after: avoid; page-break-after: avoid; }
@@ -467,7 +476,10 @@
   .report-doc .rd-table th, .report-doc .rd-table td { padding: 4pt 6pt; }
   .report-doc .rd-visual-table td { white-space: normal; }
   .report-doc .rd-evidence { white-space: pre-wrap; overflow: visible; font-size: 7.5pt; }
-  .report-doc .rd-shot img { max-height: 120mm; width: auto; max-width: 100%; margin: 0 auto; }
+  .report-doc .rd-shot { width: fit-content; max-width: 100%; }
+  .report-doc .rd-shot img { max-height: 85mm; width: auto; max-width: 100%; }
+  .report-doc .rd-shot-small img { max-height: 45mm; }
+  .report-doc .rd-shot figcaption { max-width: 120mm; }
   .report-doc .rd-graph img { max-height: 150mm; width: auto; max-width: 100%; margin: 0 auto; }
   .report-doc .rd-page { break-inside: auto; }
   .report-doc .rd-page-body { grid-template-columns: 45mm minmax(0, 1fr); gap: 6mm; }
