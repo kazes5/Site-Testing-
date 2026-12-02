@@ -62,6 +62,24 @@ header grades, `PageRecord.finalUrl`).
 All five were paused by the account's usage limit partway through (each had committed
 checkpoints) and resumed on 2026-12-02 at 04:06 UTC.
 
+**Merged so far (2026-12-02):** dev A (report model, rule catalog for all 22 rule ids,
+scores, narrative), UI expert (report template for both editions, print layout, sample
+model, theme toggle), frontend (report page, branding form, dashboard Report button,
+carry-overs), dev B (HTML / PDF / CSV / site-map renderers, report and branding API, header
+grades, `links` uses `finalUrl`). Type check, build and 228 unit tests pass. A real Starter
+run on the fixture produced every format: client PDF 19 pages, technical 30; no rule ids,
+locators or secrets in the client edition. **Waiting for:** QA's acceptance and e2e suites.
+
+**Lead decisions during Phase 3:**
+- Top issues are ranked by severity first, then pages affected (severity × pages let minor
+  header issues outrank serious problems).
+- Test totals exclude run-suite, which re-runs the exported copies of the other tests.
+- The events stream stays open after a run ends until `report_ready` (at most 3 minutes),
+  and a replay no longer stops at an intermediate terminal status.
+- Logo limit = decoded image bytes ≤ 200 kB; PNG/JPEG only, checked by first bytes.
+- The AI-written summary is used when an API key is set (`SE_REPORT_AI=off` disables it);
+  only counts and plain wording are sent, never URLs or evidence.
+
 ### Next up
 
 1. **Phase 3 (Report)**, in progress (see above). Original breakdown:
