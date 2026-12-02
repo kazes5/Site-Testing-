@@ -15,7 +15,7 @@ test("a demo label saved in Settings makes the next run full mode", async ({ pag
 
   await test.step("Settings: label 127.0.0.1 as demo", async () => {
     await page.goto("/settings");
-    const form = page.locator(".settings-form");
+    const form = page.locator("form.settings-form");
     await form.getByRole("button", { name: /^Add( host)?$/ }).click();
     await form.getByLabel(/^Host/).last().fill("127.0.0.1");
     await form.getByLabel(/^Label for/).last().selectOption("demo");

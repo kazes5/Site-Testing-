@@ -13,7 +13,7 @@ const CONTRACT = [
   { id: "headers", kind: "page-collector", risk: "passive", dependsOn: ["discover"], runsAfter: [] },
   { id: "ai-plan", kind: "site", risk: "passive", dependsOn: ["discover"], runsAfter: [] },
   { id: "review", kind: "gate", risk: "passive", dependsOn: ["ai-plan"], runsAfter: [] },
-  { id: "export-suite", kind: "site", risk: "passive", dependsOn: ["discover"], runsAfter: ["smoke", "links", "form-validation", "headers", "review"] },
+  { id: "export-suite", kind: "site", risk: "passive", dependsOn: ["discover"], runsAfter: ["smoke", "links", "form-validation", "headers", "review", "flow-tests", "negative-paths", "fuzz"] },
   { id: "run-suite", kind: "site", risk: "passive", dependsOn: ["export-suite"], runsAfter: [] },
 ] as const;
 

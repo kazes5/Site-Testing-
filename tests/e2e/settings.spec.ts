@@ -15,7 +15,7 @@ test.afterEach(async ({ request }) => {
 test("settings: add host label 127.0.0.1 = demo, save, reload, still there", async ({ page, request }) => {
   await request.put("/api/settings", { data: DEFAULTS });
   await page.goto("/settings");
-  const form = page.locator(".settings-form");
+  const form = page.locator("form.settings-form");
   await expect(form).toBeVisible();
 
   await form.getByRole("button", { name: /^Add( host)?$/ }).click();
@@ -39,7 +39,7 @@ test("settings: add host label 127.0.0.1 = demo, save, reload, still there", asy
 test("settings: an empty host is not saved", async ({ page, request }) => {
   await request.put("/api/settings", { data: DEFAULTS });
   await page.goto("/settings");
-  const form = page.locator(".settings-form");
+  const form = page.locator("form.settings-form");
   await expect(form).toBeVisible();
   await form.getByRole("button", { name: /^Add( host)?$/ }).click();
   await form.getByLabel(/^Host/).last().fill("");
