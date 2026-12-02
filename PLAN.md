@@ -16,8 +16,8 @@
 | 0 | Foundation: run engine, events, action registry, safety framework, per-run folders | ✅ Done |
 | 1 | Mapping: discover, extract, site graph + exports, runs UI, CLI | ✅ Done |
 | 2 | Starter tests: smoke, links, form validation, headers; AI plan → review → export suite → run suite; Settings | ✅ Done |
-| 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | 🔄 In progress (team started 2026-12-01) |
-| 4 | Flows, logins and input robustness | ⏳ Planned |
+| 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | ✅ Done |
+| 4 | Flows, logins and input robustness | ⏳ Next — ready to start (MVP level) |
 | 5 | Non-functional: accessibility, performance, responsive & cross-browser, visual | ⏳ Planned |
 | 6 | Security: auth checks, injection & XSS, rate limits | ⏳ Planned |
 | 7 | Maintenance & polish: map diffing, compare view | ⏳ Planned |
@@ -27,16 +27,16 @@
 | Suite | Result |
 |---|---|
 | Type check, production build | clean |
-| Unit tests (`npm run test:unit`) | 130 passed |
-| Acceptance tests (`npm run test:acceptance`) | 93 passed, 1 skipped (intrusive actions; none exist yet) |
-| End-to-end browser tests incl. axe (`npm run test:e2e`) | 14 / 14 passed; the run fails if the test site records any data-changing or dangerous request |
-| Accessibility (axe, every page and dashboard tab, light + dark, 1400px + 390px) | 0 violations of any level |
+| Unit tests (`npm run test:unit`) | 232 passed |
+| Acceptance tests (`npm run test:acceptance`) | 181 passed, 1 skipped (intrusive actions; none exist yet) |
+| End-to-end browser tests (`npm run test:e2e`) | 23 / 23 passed; the run fails if the test site records any data-changing or dangerous request |
+| Accessibility (axe) | 0 violations on every app page and dashboard tab (Phase 2 audit) and on both report editions (template specimen and report page checks in Phase 3) |
 
 ### Actions
 
 | Status | Actions |
 |---|---|
-| ✅ Built | `discover`, `extract` (Phase 1) · `smoke`, `links`, `form-validation`, `headers`, `ai-plan`, `review`, `export-suite`, `run-suite` (Phase 2) |
+| ✅ Built | `discover`, `extract` (Phase 1) · `smoke`, `links`, `form-validation`, `headers`, `ai-plan`, `review`, `export-suite`, `run-suite` (Phase 2) · report built automatically after every run (Phase 3) |
 | ⏳ Phase 4 | `flows`, `flow-tests`, `fuzz`, `negative-paths` |
 | ⏳ Phase 5 | `a11y`, `performance`, `responsive`, `visual` |
 | ⏳ Phase 6 | `auth-checks`, `injection`, `rate-limits` |
@@ -44,56 +44,20 @@
 
 ### In progress now
 
-**Phase 3 (Report)**, same five-role team in parallel worktrees (brief: `docs/phase3/BRIEF.md`).
-The lead committed the contracts first: the report model (`src/lib/report/types.ts`), the
-rule catalog type (`src/lib/report/rules.ts`), the orchestrator that builds `report.json` when
-a run finishes (web server and CLI, `report_ready` event), placeholders per role, and the
-carry-over contract items (`test_result` / `report_ready` events, `ActionResultResponse<T>`,
-header grades, `PageRecord.finalUrl`).
-
-| Role | Task |
-|---|---|
-| Full-stack dev A | `buildReport`: summary, scores, top issues, sections, per-page appendix, methodology, narrative (template; AI-written when a key is set); rule catalog with plain-language text |
-| Full-stack dev B | HTML (self-contained), PDF (A4), CSV renderers, site-map image; report and branding API; header grades; `links` uses `finalUrl` |
-| Frontend developer | `/runs/<id>/report` with edition switch, downloads, regenerate, branding form; dashboard Report button; carry-overs (header grades, rule titles, shared result type) |
-| UI expert | Report template (both editions, print/A4, accessible), sample report model and specimen; light/dark/system theme toggle |
-| QA engineer | Report acceptance (consistency, no secrets, client edition without technical ids, PDF, CSV, branding, API) and e2e (report page, downloads, axe, theme toggle) |
-
-All five were paused by the account's usage limit partway through (each had committed
-checkpoints) and resumed on 2026-12-02 at 04:06 UTC.
-
-**Merged so far (2026-12-02):** dev A (report model, rule catalog for all 22 rule ids,
-scores, narrative), UI expert (report template for both editions, print layout, sample
-model, theme toggle), frontend (report page, branding form, dashboard Report button,
-carry-overs), dev B (HTML / PDF / CSV / site-map renderers, report and branding API, header
-grades, `links` uses `finalUrl`). Type check, build and 228 unit tests pass. A real Starter
-run on the fixture produced every format: client PDF 19 pages, technical 30; no rule ids,
-locators or secrets in the client edition. **Waiting for:** QA's acceptance and e2e suites.
-
-**Lead decisions during Phase 3:**
-- Top issues are ranked by severity first, then pages affected (severity × pages let minor
-  header issues outrank serious problems).
-- Test totals exclude run-suite, which re-runs the exported copies of the other tests.
-- The events stream stays open after a run ends until `report_ready` (at most 3 minutes),
-  and a replay no longer stops at an intermediate terminal status.
-- Logo limit = decoded image bytes ≤ 200 kB; PNG/JPEG only, checked by first bytes.
-- The AI-written summary is used when an API key is set (`SE_REPORT_AI=off` disables it);
-  only counts and plain wording are sent, never URLs or evidence.
+Nothing — Phase 3 closed on 2026-12-02. Phase 4 starts when you give the go-ahead, at MVP
+level (smaller team, lighter testing; §13, §14).
 
 ### Next up
 
-1. **Phase 3 (Report)**, in progress (see above). Original breakdown:
-   - **Dev A:** `ReportBuilder` → `report.json` (category scores, top issues, per-page index), rule catalog with plain-language text for the client edition.
-   - **Dev B:** report API (`/api/runs/:id/report?format=&edition=`), PDF via Playwright `page.pdf()`, CSV exports, regenerate on retry.
-   - **Frontend:** `/runs/:id/report` with edition switch, downloads, optional branding fields.
-   - **UI expert:** report template and print styles (A4), both editions, accessible HTML export.
-   - **QA:** report acceptance (numbers match action results, no secrets, both editions, multi-page PDF) and e2e downloads.
-2. **Carry-over items** (small, scheduled into Phase 3):
-   - ✅ `test_result` run event added to the contract.
-   - Short per-rule titles from the backend for grouped findings (the UI derives "Broken", "Http error" from rule ids today).
-   - Shared `ActionResultResponse<T>` type; backend header grades (`ok | missing | weak`) instead of the UI's guess; `finalUrl` on crawled pages so `links` can skip its HEAD probe.
-   - Theme toggle: **building it** (system / light / dark) as a small UI-expert item in Phase 3.
-   - `@anthropic-ai/sdk` upgrade (0.32 → current, for the server-side refusal fallback): **not now**; it changes a dependency. Revisit when you want it.
+1. **Phase 4 (Flows, logins and input robustness)** at MVP level, two developers + lead:
+   - **Backend:** auth profiles (record a login in a visible browser, or import a session), the `flows` explorer (state graph: clicks, modals, network calls, dummy data; dangerous actions skipped; read-only on production), `flow-tests`, `negative-paths`, `fuzz`.
+   - **Frontend:** auth profile management in Settings, the map showing flow edges and modal states, saving a path as a flow, result views for the new actions.
+   - **Tests:** a few focused tests per action and one smoke run on the fixture (extended with a login and a signup → checkout flow). Safety tested strictly.
+2. **Small open items** (picked up when convenient):
+   - Redirects that only add/remove a trailing slash aren't recorded as `finalUrl` (needs a crawler tweak); harmless today.
+   - The technical HTML repeats a screenshot's data URI each time it appears (bigger file).
+   - The report renderer loads `react-dom/server` at runtime (Next 14 forbids it in route handlers); fine while the template uses no hooks or context.
+   - `@anthropic-ai/sdk` upgrade for the refusal fallback: deferred until you want it.
 
 ### Plan change log
 
@@ -106,6 +70,7 @@ locators or secrets in the client edition. **Waiting for:** QA's acceptance and 
 | 2026-12-01 | Phase 2 run as a five-role team in parallel worktrees. New shared contracts: step format, per-action result types, soft ordering (`runsAfter`), action availability (`isAvailable`). |
 | 2026-12-01 | Safety: the passive crawl no longer follows links matching the dangerous-action list (e.g. "Sign out"); found on the `/qa/` fixture during Phase 2. Form validation never lets deliberately invalid submissions through, even in full mode. |
 | 2026-12-01 | This file renamed from `PLAN_V2.md` to `PLAN.md`; the v1 plan moved to `docs/history/`. All references in code and docs updated. |
+| 2026-12-02 | **Phase 3 done.** Reports in two editions (client, technical) and five formats (in-app, HTML, PDF, JSON, CSV) built automatically after every run; branding; theme toggle; carry-overs done (header grades, rule-catalog titles, shared result type, `finalUrl`, `test_result` event). Verified once at MVP level: unit 232, acceptance 181 + 1 skipped, e2e 23/23. |
 | 2026-12-02 | **MVP level from now on (your decision):** it's an internal tool, so less testing effort. QA's Phase 3 work was wrapped up with what was already written; from Phase 4 on the team is smaller and testing follows the MVP policy (§14). Safety stays strictly tested. |
 | 2026-12-01 | **Phase 3 started.** Defaults taken on the open questions: a system/light/dark theme toggle is built in Phase 3; the Anthropic SDK upgrade is deferred. Report contracts committed; reports are built automatically when a run finishes; branding logos limited to PNG/JPEG (SVG can carry script). |
 | 2026-12-01 | **Phase 2 done.** Follow-ups merged: UI review items R1–R10 (map follows the theme and has a keyboard page picker, full ARIA tabs, keyboard-scrollable tables, state and status announcements); QA's strict safety teardown (any data-changing or dangerous request fails the e2e run) and gap tests (exported suite against a production host blocks every mutation path; review gate survives reload and restart; a Settings label changes a run's mode end to end). |
@@ -718,7 +683,7 @@ it (e.g. safety). Testing follows the MVP policy in §14.
 - Design tokens, dark theme, accessibility pass on all pages.
 - ✅ *Exit:* "Starter tests" preset runs end to end, and the exported suite passes in plain Playwright. **Met** (acceptance + e2e suites).
 
-**Phase 3: Report** 🔄 in progress
+**Phase 3: Report** ✅
 - ReportBuilder, in-app report, HTML/PDF/JSON/CSV, client and technical editions (§11).
 - Carry-over from Phase 2 (see Status → Next up).
 - ✅ *Exit:* every run produces a detailed report, and every later action automatically adds a section.
@@ -954,3 +919,29 @@ ai-plan fails only if every page fails.
 
 **Final verification (2026-12-01):** type check and build clean; unit 130; acceptance 93
 passed + 1 skipped; e2e 14/14 with the safety teardown; axe clean everywhere.
+
+### Phase 3: Report ✅
+
+Built by the five-role team (brief: `docs/phase3/BRIEF.md`); wrapped up at MVP level after
+your decision on 2026-12-02.
+
+| Area | What |
+|---|---|
+| Model (dev A) | `buildReport`: summary (scores per category with the formula stated, findings by severity, test totals, top 10 issues ranked by severity then pages, narrative from a template or AI-written when a key is set), one section per action with grouped findings and tables, site map, per-page appendix, methodology and limits, production notice. Rule catalog: plain-language text for all 22 rule ids. |
+| Rendering + API (dev B) | Self-contained HTML (CSS and downscaled images inlined, no external requests), A4 PDF with header/footer, CSV (findings, tests; formula-safe), site-map image; `GET/POST /api/runs/<id>/report`, `GET/PUT …/report/branding` (PNG/JPEG logos ≤ 200 kB); caching. Header grades; `links` uses `finalUrl`. |
+| Template + theme (UI expert) | `ReportDocument` for both editions: cover with branding, summary with score dials and severity bar, action plan, site map, sections, appendix (technical only), methodology. The client edition omits rule ids, locators, requests and stack traces from the markup. Print layout for A4. System / light / dark theme toggle with no flash. |
+| Report page (frontend) | `/runs/<id>/report`: edition switch, downloads, regenerate, branding form; dashboard Report button; rule-catalog titles in findings; header grades in the headers view. |
+| Tests (QA) | Report acceptance (model vs action results, both editions, PDF, CSV, secrets, branding, API errors, cancelled and resumed runs) and e2e (report page, downloads, theme toggle). |
+| Lead | Contracts, after-run report hook, events stream waits for `report_ready`, decisions below, merges. |
+
+**Lead decisions:** top issues by severity first; test totals exclude run-suite; logos
+measured in decoded bytes; branding GET returns `{}` when none is saved; AI summary on when a
+key is set (`SE_REPORT_AI=off` disables it; only counts and plain wording are sent).
+
+**Checked by hand:** a real Starter run on the fixture produced every format (client PDF 19
+pages, technical 30); the client edition contains no rule ids, locators or secrets.
+
+**Not done (MVP):** QA's full axe matrix for the report page (both editions × themes ×
+widths) was dropped unrun; the template specimen and the frontend's report-page checks were
+axe-clean.
+
