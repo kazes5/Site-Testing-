@@ -1,7 +1,6 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import React from "react";
 import { chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renderReportHtml, renderReportMarkup } from "@/lib/report/render/html";
@@ -10,10 +9,6 @@ import { csvCell, renderFindingsCsv, renderTestsCsv, toCsv } from "@/lib/report/
 import { renderGraphImage } from "@/lib/report/render/graphImage";
 import { BLANK_IMAGE, embedImages } from "@/lib/report/render/assets";
 import { INJECTION_TITLE, SAMPLE_HOST, makePng, parseCsv, pdfPageCount, pngSize, sampleFindings, sampleModel, writeRunFolder } from "./reportRenderSample";
-
-// tsconfig has "jsx": "preserve" (Next compiles JSX); vitest's esbuild falls back to the
-// classic runtime, so template modules need a global React when rendered in tests.
-(globalThis as unknown as { React: typeof React }).React = React;
 
 /** Width/height from a JPEG's SOF marker. */
 function jpegSize(buf: Buffer): { width: number; height: number } {

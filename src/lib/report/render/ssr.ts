@@ -22,7 +22,12 @@ declare const __non_webpack_require__: NodeRequire | undefined;
 function outsideWebpackRequire(): NodeRequire {
   // Read through a variable so webpack doesn't try to statically resolve the call.
   const create = nodeModule.createRequire;
-  return create(path.join(process.cwd(), "package.json"));
+  const nodeRequire = create(path.join(process.cwd(), "package.json"));
+  // tsconfig has "jsx": "preserve" (Next compiles JSX itself); esbuild-based runners (vitest,
+  // tsx) then fall back to the classic runtime, which calls a global React.createElement.
+  const g = globalThis as { React?: unknown };
+  g.React ??= nodeRequire("react");
+  return nodeRequire;
 }
 
 export function renderToStaticMarkup(element: ReactElement): string {

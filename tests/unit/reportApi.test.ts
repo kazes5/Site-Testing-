@@ -2,7 +2,6 @@
 // The model builder (dev A) is stubbed: it returns the sample model, with branding.json.
 import fs from "fs";
 import path from "path";
-import React from "react";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReportModel } from "@/lib/report/types";
@@ -11,8 +10,6 @@ import { GET, POST } from "@/app/api/runs/[runId]/report/route";
 import { GET as getBranding, PUT as putBranding } from "@/app/api/runs/[runId]/report/branding/route";
 import { makePng, parseCsv, pdfPageCount, sampleFindings, sampleModel, sampleRecords, writeRunFolder } from "./reportRenderSample";
 import { useTempDataDir } from "./helpers";
-
-(globalThis as unknown as { React: typeof React }).React = React;
 
 const builder = vi.hoisted(() => ({ calls: 0, fail: false }));
 vi.mock("@/lib/report/build", () => ({
