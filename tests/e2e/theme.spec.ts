@@ -4,8 +4,6 @@
 import { expect, test } from "./helpers";
 import { bodyBackground, chooseTheme, installFirstPaintProbe, matchesMode, PAPER, readProbe, themeAttr } from "./theme";
 
-test.describe.configure({ mode: "serial" });
-
 test("dark chosen on a light system: remembered across reloads and pages, applied before first paint", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await installFirstPaintProbe(page);

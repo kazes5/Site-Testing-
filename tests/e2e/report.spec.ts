@@ -3,29 +3,46 @@
 // format, regenerate, the branding form (reflected on the client cover), and axe with 0
 // violations of any level in both editions × light/dark × 1400px/390px.
 import fs from "fs";
+import path from "path";
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { createRun, expect, test, waitForIdle, waitForRun } from "./helpers";
 
-test.describe.configure({ mode: "serial" });
+// Not serial: every test reports on its own (they share one run through ensureRun).
 
 const STARTER = [{ id: "discover", options: { useSitemap: false } }, { id: "extract" }, { id: "smoke" }, { id: "links" }, { id: "form-validation" }, { id: "headers" }];
 const TINY_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
+// One Starter run shared by every test. Playwright restarts the worker after a failed test (module
+// state is lost), so the run id is also kept in a file and reused while that run still exists.
+const RUN_FILE = path.join(__dirname, "..", "..", "test-results", "e2e-report-run.json");
 let runId = "";
+
+async function reportReady(request: APIRequestContext, id: string): Promise<boolean> {
+  return (await request.get(`/api/runs/${id}/report?format=json`)).status() === 200;
+}
 
 async function ensureRun(request: APIRequestContext): Promise<string> {
   if (runId) return runId;
-  await waitForIdle(request);
-  const id = await createRun(request, { actions: STARTER });
-  const run = await waitForRun(request, id);
-  expect(run.status).toBe("completed");
+  try {
+    const saved = JSON.parse(fs.readFileSync(RUN_FILE, "utf-8"));
+    const res = await request.get(`/api/runs/${saved.runId}`);
+    if (saved.dataDir === process.env.SE_E2E_DATA_DIR && res.ok() && (await res.json()).run.status === "completed") runId = saved.runId;
+  } catch {
+    /* no saved run */
+  }
+  if (!runId) {
+    await waitForIdle(request);
+    const id = await createRun(request, { actions: STARTER });
+    const run = await waitForRun(request, id);
+    expect(run.status).toBe("completed");
+    runId = id;
+    fs.mkdirSync(path.dirname(RUN_FILE), { recursive: true });
+    fs.writeFileSync(RUN_FILE, JSON.stringify({ runId, dataDir: process.env.SE_E2E_DATA_DIR }));
+  }
   // the report is built right after the run finishes (report_ready)
-  await expect
-    .poll(async () => (await request.get(`/api/runs/${id}/report?format=json`)).status(), { timeout: 120_000, message: "report.json ready" })
-    .toBe(200);
-  runId = id;
-  return id;
+  await expect.poll(() => reportReady(request, runId), { timeout: 120_000, message: "report.json ready" }).toBe(true);
+  return runId;
 }
 
 const reportDoc = (page: Page) => page.locator(".report-doc");
