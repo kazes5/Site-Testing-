@@ -19,7 +19,7 @@ const ENTRIES: ActionCatalogEntry[] = [
     method:
       "Finds the site's pages: reads robots.txt and the XML sitemap, then follows links from the start page in a real browser that runs the site's JavaScript, taking a screenshot of each page.",
     methodology:
-      "Pages were found from the start address, the XML sitemap (when enabled) and links on crawled pages, in a headless Chromium browser that runs JavaScript. The crawl stops at the page and depth limits of the run, visits only a few pages per URL pattern (for example /product/:id), never follows links that look like sign-out, delete or payment actions, and can only reach pages that are linked or listed without logging in.",
+      "Pages were found from the start address, the XML sitemap (when enabled) and links on crawled pages, in a headless Chromium browser that runs JavaScript. The crawl stops at the page and depth limits of the run, visits only a few pages per URL pattern (for example /product/:id), never follows links that look like sign-out, delete or payment actions, and can only reach pages that are linked or listed (logged in only when the run used a saved login session).",
   },
   {
     id: "extract",
@@ -27,6 +27,14 @@ const ENTRIES: ActionCatalogEntry[] = [
     method: "Lists the forms, fields, buttons and links on every mapped page, with their labels and the rules each field declares (required, type, length, range).",
     methodology:
       "The structure of each mapped page (forms, fields with their labels and declared constraints, buttons and links) was read from the rendered page. Field values are never recorded, and hidden fields are only counted.",
+  },
+  {
+    id: "flows",
+    category: "Mapping",
+    method:
+      "Clicks through each mapped page (buttons, tabs, links the crawl did not follow) and records what happens: a new page, a dialog, a changed view, and the requests the page sends.",
+    methodology:
+      "From every mapped page, visible buttons, tabs and unvisited same-site links were clicked one at a time in a fresh browser page, and the result was classified as a new page, an opened dialog or a changed view. Anything that looked like delete, pay, order or sign out was skipped and is shown on the map as not explored. A request guard blocked every data-changing request on production sites, where forms were mapped but not submitted. Exploration stops at the configured state, action, depth and time limits, so deep or data-dependent states may be missing.",
   },
   {
     id: "smoke",
@@ -51,6 +59,29 @@ const ENTRIES: ActionCatalogEntry[] = [
       "Tries each form with invalid input (empty, required fields left blank, wrong formats, too short or long, out of range) and checks that the form shows an error and sends nothing.",
     methodology:
       "Each distinct form was filled with deliberately invalid values derived from the rules its fields declare, then submitted. A case passes when the browser or the site's own code shows an error and nothing is sent. A request guard aborts any submission that gets through, so invalid data never reaches the server, and forms whose button or address looks like delete, pay or sign out are skipped entirely. Server-side validation and fields without declared rules cannot be tested this way.",
+  },
+  {
+    id: "flow-tests",
+    category: "Functional",
+    method: "Replays click paths through the site (found automatically or saved by you) and checks that each one still ends on the expected page, dialog or view.",
+    methodology:
+      "Paths came from the flow map (the shortest route from a mapped page to each dialog, view and click-only page) and from flows saved for this site. Each was replayed step by step in a fresh browser with the same request guard; a path passes when every step works and the expected page or element appears. On production sites, paths that submit a form were not run. Automatic paths describe what the site does today, not what it should do.",
+  },
+  {
+    id: "fuzz",
+    category: "Robustness",
+    method:
+      "Types unusual text into every text field (very long text, emoji, right-to-left and invisible characters, quotes, a harmless HTML marker) and checks for errors, broken layout and input shown back as page code.",
+    methodology:
+      "Each distinct text field was filled with six kinds of unusual input. Search-style forms (which only read data) were submitted; other forms were only submitted when form submissions were allowed for the run, otherwise only the page's own reaction was checked. Server errors, script errors, the marker appearing as a real page element, and the page becoming wider than the window were reported. Password fields and forms that look like delete, pay or sign out were never touched. Only a harmless marker is used, so this is not a full injection test.",
+  },
+  {
+    id: "negative-paths",
+    category: "Robustness",
+    method:
+      "Checks what happens when visitors do the unexpected mid-flow: press Back, reload, double-click a button, or come back after their login expired.",
+    methodology:
+      "For each captured path: the browser's Back button (for paths that change page), a reload at the end of the path, a double click on buttons (counting identical data-changing requests the browser tried to send; the request guard blocked them on production sites) and, when the run used a login session, an expired session (cookies cleared, then reloaded: a redirect to the login page or a 401/403 passes, a server error fails). Each scenario ran in a fresh browser.",
   },
   {
     id: "headers",

@@ -172,6 +172,120 @@ export const RULES: Record<string, RuleInfo> = {
     defaultSeverity: "minor",
   },
 
+  // ---------- flows ----------
+  "flows:js-error-on-click": {
+    id: "flows:js-error-on-click",
+    title: "Script error after a click",
+    plainTitle: "Some buttons cause an error in the page's code",
+    whatItMeans: "When we clicked these buttons or links, a piece of the site's code ran into an error it did not handle.",
+    whyItMatters: "Whatever the button was meant to do (open a panel, load more content, save a choice) may silently not happen for visitors.",
+    impact: "Some buttons may not work as intended.",
+    recommendation: "Click the control with the browser's developer tools open, find the script that throws the error and fix it.",
+    defaultSeverity: "moderate",
+  },
+
+  // ---------- flow-tests ----------
+  "flow-tests:flow-failed": {
+    id: "flow-tests:flow-failed",
+    title: "Flow replay failed",
+    plainTitle: "A path through the site no longer works",
+    whatItMeans:
+      "We replayed a sequence of clicks (for example opening a dialog or switching a tab) and it did not end where it should: a button was missing, did not respond, or led somewhere else.",
+    whyItMatters: "Visitors following the same path get stuck or end up on the wrong page.",
+    impact: "Visitors may not be able to complete this path.",
+    recommendation: "Repeat the steps by hand; if the page changed on purpose, update the saved flow, otherwise fix the control that no longer responds.",
+    defaultSeverity: "moderate",
+  },
+
+  // ---------- negative-paths ----------
+  "negative-paths:duplicate-request": {
+    id: "negative-paths:duplicate-request",
+    title: "Duplicate request on double click",
+    plainTitle: "Clicking a button twice sends the action twice",
+    whatItMeans:
+      "A quick double click on this button made the browser send the same data-changing request twice. (Our test blocked these requests, so nothing was changed on your site.)",
+    whyItMatters: "Impatient visitors may add items twice, send a message twice or, worst case, pay twice.",
+    impact: "Duplicate orders, messages or entries.",
+    recommendation: "Disable the button while the request is in progress and make the server ignore repeated identical requests (an idempotency key).",
+    defaultSeverity: "moderate",
+  },
+  "negative-paths:back-broken": {
+    id: "negative-paths:back-broken",
+    title: "Back button breaks the flow",
+    plainTitle: "The browser's Back button does not work as expected",
+    whatItMeans: "After moving on in a flow, pressing the browser's Back button did not return cleanly to the previous page.",
+    whyItMatters: "Visitors rely on the Back button; when it fails they get lost or lose what they entered.",
+    impact: "Visitors who go back may get lost.",
+    recommendation: "Make sure going back restores the previous page without errors; use the History API for in-page navigation.",
+    defaultSeverity: "minor",
+  },
+  "negative-paths:reload-broken": {
+    id: "negative-paths:reload-broken",
+    title: "Reload breaks the flow",
+    plainTitle: "Reloading a page in the middle of a task shows an error",
+    whatItMeans: "Reloading the page part-way through a task produced an error or a script problem.",
+    whyItMatters: "Visitors reload pages when something seems slow; an error at that point makes them start over or give up.",
+    impact: "Visitors who reload may lose their progress.",
+    recommendation: "Keep the task's state in the address or the session so every step can be reloaded safely.",
+    defaultSeverity: "moderate",
+  },
+  "negative-paths:expired-session-error": {
+    id: "negative-paths:expired-session-error",
+    title: "Expired session leads to an error",
+    plainTitle: "When a login expires, visitors see an error instead of the login page",
+    whatItMeans: "We removed the login session part-way through and reloaded. Instead of being sent to the login page, the site showed an error.",
+    whyItMatters: "Logged-in visitors whose session runs out see a broken page instead of a simple request to log in again.",
+    impact: "Logged-in visitors may hit error pages.",
+    recommendation: "When the session is missing or expired, redirect to the login page (or answer 401/403) instead of failing with a server error.",
+    defaultSeverity: "serious",
+  },
+
+  // ---------- fuzz ----------
+  "fuzz:unescaped-output": {
+    id: "fuzz:unescaped-output",
+    title: "Unescaped output (HTML injection)",
+    plainTitle: "Text typed into a form is shown back as page code",
+    whatItMeans:
+      "We typed a harmless piece of HTML into a field and the site displayed it as real page content instead of plain text. (We only used a harmless marker.)",
+    whyItMatters:
+      "This is the typical opening for cross-site scripting: someone could craft a link that runs their own code in your visitors' browsers, for example to steal sessions.",
+    impact: "A security weakness that could be abused against visitors.",
+    recommendation:
+      "Escape user input wherever it is written into the page (template auto-escaping, textContent instead of innerHTML) and add a Content-Security-Policy.",
+    helpUrl: "https://owasp.org/www-community/attacks/xss/",
+    defaultSeverity: "serious",
+  },
+  "fuzz:server-error": {
+    id: "fuzz:server-error",
+    title: "Server error on unusual input",
+    plainTitle: "Unusual text in a form makes the server fail",
+    whatItMeans: "Typing unusual text (very long text, emoji, special characters) into a field led to a server error.",
+    whyItMatters: "Visitors with names or addresses in other scripts, or who paste long text, may be unable to use the form.",
+    impact: "Some visitors cannot use this form.",
+    recommendation: "Validate and normalise input on the server and handle unexpected characters and lengths without an error.",
+    defaultSeverity: "serious",
+  },
+  "fuzz:js-error": {
+    id: "fuzz:js-error",
+    title: "Script error on unusual input",
+    plainTitle: "Unusual text in a form causes an error in the page",
+    whatItMeans: "Typing unusual text into a field caused an error in the site's code.",
+    whyItMatters: "Parts of the form, such as suggestions or the send button, may stop working for these visitors.",
+    impact: "The form may stop working for some visitors.",
+    recommendation: "Handle unexpected characters and lengths in the page's scripts.",
+    defaultSeverity: "moderate",
+  },
+  "fuzz:layout-overflow": {
+    id: "fuzz:layout-overflow",
+    title: "Layout overflow on long input",
+    plainTitle: "Long text breaks the page layout",
+    whatItMeans: "Long or unusual text made the page wider than the window, so it scrolls sideways.",
+    whyItMatters: "The page looks broken, especially on phones, and some content may be hard to reach.",
+    impact: "Pages may look broken with long input.",
+    recommendation: "Let long text wrap (overflow-wrap: anywhere) and limit widths so input cannot widen the page.",
+    defaultSeverity: "minor",
+  },
+
   // ---------- headers ----------
   "headers:no-https": {
     id: "headers:no-https",

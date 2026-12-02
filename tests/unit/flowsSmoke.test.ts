@@ -7,6 +7,7 @@ import type { FlowsData, FlowTestsData, FuzzData, NegativePathsData } from "@/li
 import type { Finding } from "@/lib/actions/types";
 import { importProfile } from "@/lib/auth/api";
 import type { SiteGraph } from "@/lib/map/graph";
+import { generateReport } from "@/lib/report";
 import { createRegistry } from "@/lib/runs";
 import { RunManager } from "@/lib/runs/runManager";
 import { readRunState } from "@/lib/runs/runStore";
@@ -58,6 +59,7 @@ describe("Phase 4 smoke: logged-in /qa/app/ with an imported auth profile (read-
     state = readRunState(created.runId)!;
     runDir = path.join(process.env.SE_DATA_DIR!, "runs", created.runId);
     events = manager.eventLog(created.runId).readSince(0);
+    await generateReport(runDir); // the report must not contain secrets either
   }, 300_000);
   afterAll(() => site?.close());
 
@@ -134,7 +136,8 @@ describe("Phase 4 smoke: logged-in /qa/app/ with an imported auth profile (read-
     expect(fuzz.data.fields.find((f) => f.formId === "search")?.problems).toBe(0);
   });
 
-  it("no cookie value anywhere in the run folder", () => {
+  it("no cookie value anywhere in the run folder (results, events, graph, report)", () => {
+    expect(fs.existsSync(path.join(runDir, "report", "report.json"))).toBe(true);
     for (const file of allFiles(runDir)) {
       expect({ file, hit: fs.readFileSync(file).includes(QA_SESSION_COOKIE.value) }).toEqual({ file, hit: false });
     }
