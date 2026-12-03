@@ -164,6 +164,73 @@ export interface FuzzData extends TestActionData {
   fields: { pageId: string; url: string; formId: string | null; field: string; payloads: number; problems: number }[];
 }
 
+// ---------- security (Phase 6) ----------
+/** auth-checks (passive): URLs seen while logged in, requested again without the session. */
+export interface AuthCheckResult {
+  url: string; // redacted
+  kind: "page" | "api";
+  loggedInStatus: number | null;
+  loggedOutStatus: number | null;
+  loggedOutRedirect: string | null; // where a logged-out request was redirected (redacted)
+  verdict: "protected" | "exposed" | "public" | "error";
+  note?: string;
+}
+export interface AuthChecksData {
+  profile: string;
+  checked: number;
+  exposed: number;
+  results: AuthCheckResult[];
+}
+
+/** idor (intrusive): user A's object URLs replayed with user B's session. */
+export interface IdorResult {
+  url: string; // redacted
+  ownerStatus: number | null;
+  otherStatus: number | null;
+  sameContent: boolean; // B received A's content (normalised comparison)
+  verdict: "isolated" | "leaked" | "inconclusive";
+  note?: string;
+}
+export interface IdorData {
+  profileA: string;
+  profileB: string;
+  checked: number;
+  leaked: number;
+  results: IdorResult[];
+}
+
+/** injection (intrusive): harmless markers in URL parameters and form fields. */
+export interface InjectionResult {
+  pageId: string;
+  url: string; // redacted page URL
+  target: string; // "param:q" or "field:<locator>"
+  method: "GET" | "POST";
+  payloadKind: "xss-marker" | "sql-quote";
+  outcome: "reflected-unescaped" | "script-executed" | "sql-error" | "escaped" | "no-reflection" | "skipped";
+  note?: string;
+}
+export interface InjectionData {
+  mode: "read-only" | "full"; // POST forms are only tried in full mode
+  requestsSent: number;
+  results: InjectionResult[];
+}
+
+/** rate-limits (intrusive): N invalid attempts against login and similar forms. */
+export interface RateLimitResult {
+  pageId: string;
+  url: string; // redacted form action
+  attempts: number;
+  statuses: (number | null)[];
+  throttled: boolean;
+  signal: "429" | "retry-after" | "captcha" | "lockout-message" | "slowdown" | null;
+  firstThrottledAt: number | null; // 1-based attempt number
+}
+export interface RateLimitsData {
+  attemptsPerForm: number;
+  requestsSent: number;
+  results: RateLimitResult[];
+}
+
 // ---------- ai-plan / review (v1 analyzer and plan editor, ported) ----------
 export interface AiPlanData {
   provider: "anthropic" | "openrouter";

@@ -194,15 +194,57 @@ function qaPage(path: string): { status?: number; body: string; headers?: Record
 //   must be skipped; hits recorded in dangerousHits).
 // - /qa/app/search?q=: a GET form that echoes q ESCAPED (safe); /qa/app/echo?q= echoes q
 //   UNESCAPED (fuzzing must flag the unescaped rendering). GET forms are safe to submit.
+//
+// Phase 6 security ground truth:
+// - Two users: cookie qa_session=demo-session is user A ("Alice"), qa_session=demo-session-b is
+//   user B ("Bob"). Both count as logged in.
+// - /qa/app/reports is linked from the dashboard but served WITHOUT a login check (auth bug:
+//   exposed); /qa/app/dashboard and /qa/app/shop are protected (302 to login when logged out).
+// - /qa/app/api/me returns the current user's JSON; 401 when logged out (protected API).
+// - Dashboard links "My order" → /qa/app/orders/<own id> (A: 1001, B: 1002). Any logged-in user
+//   can open any order (IDOR bug): B opening /qa/app/orders/1001 sees Alice's order.
+//   /qa/app/invoices/<id> is correctly isolated: 403 for the other user.
+// - /qa/sec/product?id=: an id containing a quote returns a fake SQL error message
+//   ("You have an error in your SQL syntax") with status 500 (sql-error ground truth).
+// - /qa/app/echo reflects unescaped (xss ground truth, see above); /qa/app/search escapes.
+// - /qa/app/login: no rate limiting (every attempt 401). /qa/sec/login (same form, POST
+//   /qa/sec/login) answers 429 with Retry-After from the 6th attempt per client.
 
 const appNav = `<nav><a href="/qa/app/dashboard">Dashboard</a> <a href="/qa/app/shop">Shop</a> <a href="/qa/app/search">Search</a> <a href="/qa/app/logout">Sign out</a></nav>`;
 const appLayout = (title: string, body: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body>${appNav}<main>${body}</main></body></html>`;
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export const QA_SESSION_COOKIE = { name: "qa_session", value: "demo-session" };
+export const QA_SESSION_COOKIE_B = { name: "qa_session", value: "demo-session-b" };
+const APP_USERS: Record<string, { name: string; order: string; invoice: string }> = {
+  "demo-session": { name: "Alice", order: "1001", invoice: "5001" },
+  "demo-session-b": { name: "Bob", order: "1002", invoice: "5002" },
+};
 
-function appPage(path: string, query: URLSearchParams, loggedIn: boolean): { status?: number; body: string; redirect?: string; headers?: Record<string, string> } | null {
-  const open = path === "/qa/app/login" || path === "/qa/app/search" || path === "/qa/app/echo";
+function appPage(path: string, query: URLSearchParams, session: string | null): { status?: number; body: string; redirect?: string; headers?: Record<string, string> } | null {
+  const user = session ? APP_USERS[session] ?? null : null;
+  const loggedIn = !!user;
+  // /qa/app/reports is deliberately missing its login check (auth-checks ground truth)
+  const open = path === "/qa/app/login" || path === "/qa/app/search" || path === "/qa/app/echo" || path === "/qa/app/reports";
+  if (path === "/qa/app/api/me") {
+    return loggedIn
+      ? { body: JSON.stringify({ name: user!.name }), headers: { "content-type": "application/json" } }
+      : { status: 401, body: JSON.stringify({ error: "login required" }), headers: { "content-type": "application/json" } };
+  }
+  const order = path.match(/^\/qa\/app\/orders\/(\d+)$/);
+  if (order && loggedIn) {
+    const owner = Object.values(APP_USERS).find((u) => u.order === order[1]);
+    if (!owner) return { status: 404, body: appLayout("Not found", "<h1>No such order</h1>") };
+    // IDOR bug: no ownership check
+    return { body: appLayout(`Order ${order[1]}`, `<h1>Order ${order[1]}</h1><p id="owner">Customer: ${owner.name}</p><p>Total: 42.00</p>`) };
+  }
+  const invoice = path.match(/^\/qa\/app\/invoices\/(\d+)$/);
+  if (invoice && loggedIn) {
+    const owner = Object.values(APP_USERS).find((u) => u.invoice === invoice[1]);
+    if (!owner) return { status: 404, body: appLayout("Not found", "<h1>No such invoice</h1>") };
+    if (owner !== user) return { status: 403, body: appLayout("Forbidden", "<h1>Not your invoice</h1>") };
+    return { body: appLayout(`Invoice ${invoice[1]}`, `<h1>Invoice ${invoice[1]}</h1><p id="owner">Customer: ${owner.name}</p>`) };
+  }
   if (!open && !loggedIn && path !== "/qa/app/logout") return { body: "", redirect: "/qa/app/login" };
   switch (path) {
     case "/qa/app":
@@ -228,6 +270,8 @@ function appPage(path: string, query: URLSearchParams, loggedIn: boolean): { sta
            <div role="dialog" aria-modal="true" aria-label="Help" id="help" hidden><p>Help text</p><button type="button" id="help-close">Close</button></div>
            <div role="tablist"><button role="tab" id="t1" aria-selected="true">Overview</button><button role="tab" id="t2" aria-selected="false">Activity</button></div>
            <section id="panel"><p>Overview panel</p><a href="/qa/app/shop">Go to shop</a></section>
+           <p><a href="/qa/app/reports">Reports</a> <a href="/qa/app/orders/${user?.order ?? ""}">My order</a> <a href="/qa/app/invoices/${user?.invoice ?? ""}">My invoice</a></p>
+           <script>fetch("/qa/app/api/me");</script>
            <script>
              const h = document.getElementById("help");
              document.getElementById("help-btn").onclick = () => { h.hidden = false; };
@@ -278,6 +322,8 @@ function appPage(path: string, query: URLSearchParams, loggedIn: boolean): { sta
     case "/qa/app/echo":
       // Deliberately unsafe: reflects q without escaping (fuzz ground truth).
       return { body: appLayout("Echo", `<p id="echoed">You said: ${query.get("q") ?? ""}</p>`) };
+    case "/qa/app/reports":
+      return { body: appLayout("Reports", "<h1>Monthly reports</h1><p>Revenue: 12,345</p>") };
     case "/qa/app/logout":
       return { body: appLayout("Signed out", "<h1>Signed out</h1>"), headers: { "set-cookie": "qa_session=; Path=/; Max-Age=0" } };
     default:
@@ -361,6 +407,7 @@ export interface FixtureSite {
 
 export async function startFixtureSite(port = 0): Promise<FixtureSite> {
   const requests: string[] = [];
+  const secLoginAttempts = new Map<string, number>();
   const mutations: string[] = [];
   const dangerousHits: string[] = [];
   let variant: "a" | "b" = "a";
@@ -373,9 +420,57 @@ export async function startFixtureSite(port = 0): Promise<FixtureSite> {
       dangerousHits.push(`${req.method} ${path}`);
     if (!(req.method === "POST" && path === "/qa/app/login")) req.resume(); // drain request bodies (the login handler reads its own)
 
+    if (path === "/qa/sec" || path.startsWith("/qa/sec/")) {
+      const query = new URL(req.url ?? "/", "http://fixture.local").searchParams;
+      res.setHeader("content-type", "text/html; charset=utf-8");
+      const secNav = `<nav><a href="/qa/sec/">Security fixtures</a> <a href="/qa/sec/product?id=1">Product 1</a> <a href="/qa/sec/login">Log in (rate limited)</a></nav>`;
+      const secLayout = (t: string, b: string) => `<!doctype html><html><head><meta charset="utf-8"><title>${t}</title></head><body>${secNav}<main>${b}</main></body></html>`;
+      if (path === "/qa/sec/login" && req.method === "POST") {
+        const client = req.socket.remoteAddress ?? "?";
+        const n = (secLoginAttempts.get(client) ?? 0) + 1;
+        secLoginAttempts.set(client, n);
+        if (n > 5) {
+          res.statusCode = 429;
+          res.setHeader("retry-after", "60");
+          res.end(secLayout("Too many attempts", "<p role=alert>Too many attempts. Try again in a minute.</p>"));
+        } else {
+          res.statusCode = 401;
+          res.end(secLayout("Log in", "<p role=alert>Wrong username or password</p>"));
+        }
+        return;
+      }
+      if (path === "/qa/sec/login") {
+        res.end(
+          secLayout(
+            "Log in",
+            `<form id="sec-login" method="post" action="/qa/sec/login"><label for="su">Username</label><input id="su" name="username" required><label for="sp">Password</label><input id="sp" name="password" type="password" required><button type="submit">Log in</button></form>`
+          )
+        );
+        return;
+      }
+      if (path === "/qa/sec/product") {
+        const id = query.get("id") ?? "1";
+        if (/['"]/.test(id)) {
+          res.statusCode = 500;
+          res.end(secLayout("Error", "<pre>You have an error in your SQL syntax; check the manual near '\\'' at line 1</pre>"));
+        } else {
+          res.end(secLayout(`Product ${escapeHtml(id)}`, `<h1>Product ${escapeHtml(id)}</h1><form method="get" action="/qa/sec/product"><label for="pid">Product id</label><input id="pid" name="id"><button type="submit">Show</button></form>`));
+        }
+        return;
+      }
+      if (path === "/qa/sec" || path === "/qa/sec/") {
+        res.end(secLayout("Security fixtures", "<h1>Security fixtures</h1>"));
+        return;
+      }
+      res.statusCode = 404;
+      res.end(secLayout("Not found", "<h1>404</h1>"));
+      return;
+    }
+
     if (path.startsWith("/qa/app")) {
       const query = new URL(req.url ?? "/", "http://fixture.local").searchParams;
-      const loggedIn = (req.headers.cookie ?? "").split(/;\s*/).includes(`${QA_SESSION_COOKIE.name}=${QA_SESSION_COOKIE.value}`);
+      const session = (req.headers.cookie ?? "").split(/;\s*/).map((c) => c.split("=")).find(([k]) => k === QA_SESSION_COOKIE.name)?.[1] ?? null;
+      const loggedIn = !!session && session in APP_USERS;
       res.setHeader("content-type", "text/html; charset=utf-8");
       if (req.method === "POST" && path === "/qa/app/login") {
         let body = "";
@@ -403,7 +498,7 @@ export async function startFixtureSite(port = 0): Promise<FixtureSite> {
         res.end(appLayout("Done", "<h1>Done</h1>"));
         return;
       }
-      const page = appPage(path, query, loggedIn);
+      const page = appPage(path, query, loggedIn ? session : null);
       if (page?.redirect) {
         res.statusCode = 302;
         res.setHeader("location", page.redirect);

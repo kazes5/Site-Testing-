@@ -7,7 +7,7 @@
 
 ## Status
 
-*Last updated: 2026-12-02*
+*Last updated: 2026-12-03*
 
 ### Phases
 
@@ -19,7 +19,7 @@
 | 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | ✅ Done |
 | 4 | Flows, logins and input robustness | ✅ Done (MVP) |
 | 5 | Non-functional: accessibility, performance, responsive & cross-browser, visual | ✅ Done (MVP) |
-| 6 | Security: auth checks, injection & XSS, rate limits | ⏳ Next — ready to start |
+| 6 | Security: auth checks, injection & XSS, rate limits | 🔄 In progress (MVP level, started 2026-12-03) |
 | 7 | Maintenance & polish: map diffing, compare view | ⏳ Planned |
 
 ### Verification on `main` (Site-Testing repository)
@@ -37,12 +37,24 @@
 | Status | Actions |
 |---|---|
 | ✅ Built | `discover`, `extract` (Phase 1) · `smoke`, `links`, `form-validation`, `headers`, `ai-plan`, `review`, `export-suite`, `run-suite` (Phase 2) · report built automatically after every run (Phase 3) · `flows`, `flow-tests`, `negative-paths`, `fuzz`, login sessions (Phase 4) · `a11y`, `performance`, `responsive`, `visual` (Phase 5) |
-| ⏳ Phase 6 | `auth-checks`, `injection`, `rate-limits` |
+| 🔄 Phase 6 | `auth-checks` (passive), `idor`, `injection`, `rate-limits` (intrusive) |
 | ⏳ Phase 7 | `map-diff` |
 
 ### In progress now
 
-Nothing — Phase 5 closed on 2026-12-02 (branch `phase5-non-functional`). Phase 6 starts when you give the go-ahead.
+**Phase 6 (Security), MVP level.** Two developers in parallel worktrees plus the lead (brief:
+`docs/phase6/BRIEF.md`). Auth checks are split in two so the existing safety gate applies cleanly:
+`auth-checks` (passive: pages and APIs seen while logged in, requested again logged out) and
+`idor` (intrusive: user A's object URLs replayed with user B's session). `injection` and
+`rate-limits` are intrusive too: they run only with the per-run opt-in and the typed hostname.
+The lead added the result contracts and security ground truth to the fixture: two users, an
+exposed reports page, a leaking orders URL vs isolated invoices, a SQL-error product page,
+and a rate-limited vs unlimited login.
+
+| Role | Task |
+|---|---|
+| Backend developer | The four actions, rule catalog entries, one smoke run with strict safety assertions |
+| Frontend developer | Safety panel lists exactly what intrusive actions will send; second-session option for IDOR; Security preset; result views |
 
 ### Try it yourself
 
@@ -54,7 +66,7 @@ folder in VS Code; the "Where things are" table in the README maps the folders.
 
 ### Next up
 
-1. **Phase 6 (Security)**: `auth-checks`, `injection`, `rate-limits` (intrusive; permission and hostname confirmation required).
+1. **Phase 6 (Security)**: in progress (see above).
 2. **Known limits from Phase 5** (accepted for MVP):
    - No Lighthouse: performance is measured in the page (TTFB, LCP, CLS, weight, requests); INP/TBT not measured.
    - Firefox and WebKit run only when installed (`npx playwright install firefox webkit`); otherwise responsive uses Chromium and says so.
@@ -70,6 +82,7 @@ folder in VS Code; the "Where things are" table in the README maps the folders.
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | **Phase 6 started** (MVP, two developers). Auth checks split into `auth-checks` (passive) and `idor` (intrusive); security ground truth added to the fixture. |
 | 2026-12-02 | **Phase 5 done (MVP).** `a11y` (axe WCAG A/AA per page + keyboard pass), `performance` (TTFB, LCP, CLS, weight, requests; Core Web Vitals grades), `responsive` (phone/tablet/desktop in Chromium, plus Firefox/WebKit when installed), `visual` (pixelmatch against the latest earlier run, with masks); dashboard tabs and a Non-functional preset. Lighthouse deferred. Verified: unit 292, acceptance 187 + 1 skipped, e2e 24/24. Plan: `docs/superpowers/plans/2026-12-02-phase5-non-functional.md`. |
 | 2026-11-30 | v2 plan written: selectable actions, live progress, detailed reports. Catalog based on your list: mapping, functional, robustness, non-functional, security, maintenance. |
 | 2026-11-30 | Decisions: report for both audiences (two editions), local single-user tool, no staging (production-safe defaults), no Docker (ZAP deferred), Anthropic default. Intrusive tests and form submissions run when asked for per run, with the hostname confirmed. |
