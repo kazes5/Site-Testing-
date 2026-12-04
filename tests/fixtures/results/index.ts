@@ -117,3 +117,6 @@ export const sampleSettings: AppSettings = {
 
 // ---------- Phase 4 ----------
 export { sampleAuthProfiles, sampleFlowGraph, flowsResult, flowTestsResult, negativePathsResult, fuzzResult, phase4Catalog, APP_PAGES } from "./flows";
+
+// ---------- Phase 6 ----------
+export { authChecksResult, idorResult, injectionResult, rateLimitsResult, securityResults, phase6Catalog } from "./security";

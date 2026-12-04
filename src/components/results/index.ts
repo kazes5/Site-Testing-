@@ -11,3 +11,4 @@ export { ReviewView, PlanTable, postReview, type SubmitPlan } from "./ReviewView
 export { RunHealth, type TestTotal } from "./RunHealth";
 export { FlowsView, FlowTestsView, NegativePathsView, FuzzView } from "./FlowViews";
 export { A11yView, PerformanceView, ResponsiveView, VisualView } from "./NonFunctionalViews";
+export { AuthChecksView, IdorView, InjectionView, RateLimitsView } from "./SecurityViews";

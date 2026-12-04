@@ -5,6 +5,10 @@ import type { Finding } from "@/lib/actions/types";
 import type {
   A11yData,
   AiPlanData,
+  AuthChecksData,
+  IdorData,
+  InjectionData,
+  RateLimitsData,
   FlowsData,
   FlowTestsData,
   FormValidationData,
@@ -24,15 +28,19 @@ import type { TestRecord } from "@/lib/steps/types";
 import type { ActionState, RunState } from "@/lib/runs/types";
 import {
   A11yView,
+  AuthChecksView,
   FindingsTable,
   FlowsView,
   FlowTestsView,
   FormValidationView,
   FuzzView,
   HeadersView,
+  IdorView,
+  InjectionView,
   LinksView,
   NegativePathsView,
   PerformanceView,
+  RateLimitsView,
   ResponsiveView,
   ReviewView,
   SmokeView,
@@ -49,7 +57,7 @@ import {
 import type { ResultSlot } from "./useActionResults";
 
 /** Actions with their own tab (an action-specific view above that action's findings). */
-export const ACTION_VIEW_IDS = ["smoke", "links", "form-validation", "headers", "flows", "flow-tests", "negative-paths", "fuzz", "a11y", "performance", "responsive", "visual"];
+export const ACTION_VIEW_IDS = ["smoke", "links", "form-validation", "headers", "flows", "flow-tests", "negative-paths", "fuzz", "a11y", "performance", "responsive", "visual", "auth-checks", "idor", "injection", "rate-limits"];
 /** Actions that may produce test records (data.records). Any other action that does is picked up too. */
 const TEST_ACTION_IDS = ["smoke", "form-validation", "flow-tests", "negative-paths", "run-suite"];
 const MAP_ACTIONS = new Set(["discover", "extract"]);
@@ -226,6 +234,14 @@ export function ActionTab({
         return <ResponsiveView runId={runId} data={data as ResponsiveData} />;
       case "visual":
         return <VisualView runId={runId} data={data as VisualData} />;
+      case "auth-checks":
+        return <AuthChecksView data={data as AuthChecksData} />;
+      case "idor":
+        return <IdorView data={data as IdorData} />;
+      case "injection":
+        return <InjectionView data={data as InjectionData} hostLabel={run.safety.hostLabel} />;
+      case "rate-limits":
+        return <RateLimitsView data={data as RateLimitsData} />;
       default:
         return null;
     }
