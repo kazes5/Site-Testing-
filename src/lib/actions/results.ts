@@ -180,6 +180,7 @@ export interface AuthChecksData {
   checked: number;
   exposed: number;
   results: AuthCheckResult[];
+  requestsSent?: number; // every request this action sent (logged-out checks, anonymous crawl, page reloads)
 }
 
 /** idor (intrusive): user A's object URLs replayed with user B's session. */
@@ -197,6 +198,7 @@ export interface IdorData {
   checked: number;
   leaked: number;
   results: IdorResult[];
+  requestsSent?: number; // every request this action sent (owner, other user and logged-out replays)
 }
 
 /** injection (intrusive): harmless markers in URL parameters and form fields. */
@@ -207,6 +209,8 @@ export interface InjectionResult {
   method: "GET" | "POST";
   payloadKind: "xss-marker" | "sql-quote";
   outcome: "reflected-unescaped" | "script-executed" | "sql-error" | "escaped" | "no-reflection" | "skipped";
+  status?: number | null; // HTTP status of the probe (absent when skipped)
+  action?: string; // redacted URL the probe was sent to, without the payload (form action or page path)
   note?: string;
 }
 export interface InjectionData {
@@ -224,6 +228,9 @@ export interface RateLimitResult {
   throttled: boolean;
   signal: "429" | "retry-after" | "captcha" | "lockout-message" | "slowdown" | null;
   firstThrottledAt: number | null; // 1-based attempt number
+  formId?: string;
+  login?: boolean; // a login-like form (one password field); otherwise selected by the user
+  durationsMs?: number[]; // response time of each attempt
 }
 export interface RateLimitsData {
   attemptsPerForm: number;
