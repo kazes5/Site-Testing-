@@ -28,12 +28,21 @@ const LOCKOUT =
 
 type Signal = RateLimitResult["signal"];
 
-/** The throttling signal of one attempt (slowdown is judged over the whole series). */
-export function attemptSignal(res: Pick<Fetched, "status" | "headers" | "body">): Signal {
+const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * The throttling signal of one attempt (slowdown is judged over the whole series). Captcha
+ * and lockout wording only counts when it is new compared with the first attempt's answer
+ * (`baseline`), so a "rate limited" link in the navigation or an always-present captcha
+ * script is not mistaken for throttling. Without a baseline only status and headers count.
+ */
+export function attemptSignal(res: Pick<Fetched, "status" | "headers" | "body">, baseline?: string): Signal {
   if (res.status === 429) return "429";
   if (res.headers["retry-after"]) return "retry-after";
-  if (CAPTCHA.test(res.body)) return "captcha";
-  if (LOCKOUT.test(res.body.replace(/<[^>]+>/g, " "))) return "lockout-message";
+  if (baseline === undefined) return null;
+  if (CAPTCHA.test(res.body) && !CAPTCHA.test(baseline)) return "captcha";
+  const lock = plain(res.body).match(LOCKOUT)?.[0];
+  if (lock && !plain(baseline).includes(lock)) return "lockout-message";
   return null;
 }
 
@@ -143,6 +152,7 @@ export const rateLimitsAction: ActionDefinition<RateLimitsOptions, RateLimitsDat
       const statuses: (number | null)[] = [];
       const durations: number[] = [];
       let first: { at: number; signal: Signal } | null = null;
+      let baseline = "";
       try {
         const values = attemptValues(f.form, ctx.runId, password);
         for (let i = 0; i < opts.attempts; i++) {
@@ -151,7 +161,8 @@ export const rateLimitsAction: ActionDefinition<RateLimitsOptions, RateLimitsDat
           requestsSent++;
           statuses.push(res.status);
           durations.push(res.ms);
-          const s = res.error ? null : attemptSignal(res);
+          if (i === 0) baseline = res.body;
+          const s = res.error ? null : attemptSignal(res, i === 0 ? undefined : baseline);
           if (s && !first) first = { at: i + 1, signal: s };
           ctx.progress(requestsSent, total, `${new URL(f.action).pathname}: attempt ${i + 1}`);
         }

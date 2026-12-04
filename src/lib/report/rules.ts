@@ -408,6 +408,97 @@ export const RULES: Record<string, RuleInfo> = {
     helpUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#samesitesamesite-value",
     defaultSeverity: "minor",
   },
+
+  // ---------- auth-checks ----------
+  "auth-checks:exposed-when-logged-out": {
+    id: "auth-checks:exposed-when-logged-out",
+    title: "Page or API reachable without login",
+    plainTitle: "Some members-only content opens without logging in",
+    whatItMeans:
+      "We opened these addresses while logged in, then again without logging in. Instead of being sent to the login page, the logged-out request still received the content, and the address is not linked from the public pages.",
+    whyItMatters:
+      "Anyone who knows or guesses the address can read this content without an account, including data meant only for signed-in users.",
+    impact: "Members-only content can be read without an account.",
+    recommendation:
+      "Apply the site's login check on the server to these addresses (redirect to the login page, or answer 401/403 for API calls) before returning any content.",
+    helpUrl: "https://owasp.org/Top10/A01_2021-Broken_Access_Control/",
+    defaultSeverity: "serious",
+  },
+
+  // ---------- idor ----------
+  "idor:cross-user-access": {
+    id: "idor:cross-user-access",
+    title: "Insecure direct object reference (IDOR)",
+    plainTitle: "One user can see another user's records",
+    whatItMeans:
+      "We opened records that belong to one test user (for example an order) with a second test user's login. The second user received the first user's record instead of being refused. We only read pages; nothing was changed.",
+    whyItMatters:
+      "Any logged-in customer could read other customers' records, such as orders or personal details, simply by changing a number in the address. This is one of the most common causes of data leaks.",
+    impact: "Customers' personal records can be read by other customers.",
+    recommendation:
+      "On every request for a record, check on the server that the logged-in user owns it (or is allowed to see it) and answer 403 or 404 otherwise.",
+    helpUrl: "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References",
+    defaultSeverity: "critical",
+  },
+
+  // ---------- injection ----------
+  "injection:reflected-unescaped": {
+    id: "injection:reflected-unescaped",
+    title: "Reflected input not escaped (XSS)",
+    plainTitle: "Text sent in an address or search is shown back as page code",
+    whatItMeans:
+      "We sent a harmless marker (a piece of formatting code that does nothing) in an address or a search-style field, and the page displayed it as real page code instead of plain text.",
+    whyItMatters:
+      "This is the typical opening for cross-site scripting: someone could send visitors a crafted link that runs their own code in the visitor's browser, for example to take over a logged-in session.",
+    impact: "A security weakness that could be abused against visitors through crafted links.",
+    recommendation:
+      "Escape user input wherever it is written into the page (template auto-escaping, textContent instead of innerHTML), and add a Content-Security-Policy as a second line of defence.",
+    helpUrl: "https://owasp.org/www-community/attacks/xss/",
+    defaultSeverity: "serious",
+  },
+  "injection:sql-error": {
+    id: "injection:sql-error",
+    title: "SQL error message on a quote character",
+    plainTitle: "A quote character in an address makes the site show a database error",
+    whatItMeans:
+      "Adding a single quote character to a value made the site answer with a database error message. We only sent the quote character; nothing was read from or written to the database.",
+    whyItMatters:
+      "It usually means visitor input is placed directly into database queries. Attackers look for exactly this sign, because such queries can often be changed to read or alter data.",
+    impact: "A likely database weakness that attackers actively look for.",
+    recommendation:
+      "Use parameterised queries (prepared statements) for every database query that includes user input, and show a generic error page instead of database messages.",
+    helpUrl: "https://owasp.org/www-community/attacks/SQL_Injection",
+    defaultSeverity: "serious",
+  },
+  "injection:server-error": {
+    id: "injection:server-error",
+    title: "Server error on special characters",
+    plainTitle: "Special characters in an address or form make the server fail",
+    whatItMeans:
+      "Harmless special characters (a quote or a bit of formatting code) in a value led to a server error page instead of a normal answer or a validation message.",
+    whyItMatters:
+      "Visitors who type such characters, for example in names like O'Brien, get an error. Unhandled errors can also point to input that is processed unsafely.",
+    impact: "Some visitors get an error page; possibly unsafe input handling.",
+    recommendation: "Validate and handle unexpected characters on the server without failing, and check the server logs for these requests.",
+    defaultSeverity: "moderate",
+  },
+
+  // ---------- rate-limits ----------
+  "rate-limits:no-throttling": {
+    id: "rate-limits:no-throttling",
+    title: "No rate limiting on repeated attempts",
+    plainTitle: "A form accepts unlimited attempts",
+    whatItMeans:
+      "We sent the same form repeatedly with a made-up user name and a wrong password. Every attempt was answered normally: the site never slowed down, asked for a captcha, locked the attempts or asked us to wait.",
+    whyItMatters:
+      "Without a limit, automated tools can try thousands of passwords against an account, or flood a form with submissions. For login forms this makes password guessing much easier.",
+    impact: "Password guessing or form flooding is not slowed down.",
+    recommendation:
+      "Limit failed attempts per account and per IP address (for example 5 per minute), then answer with 429 and Retry-After or a captcha, and alert on bursts of failures.",
+    helpUrl: "https://owasp.org/www-community/controls/Blocking_Brute_Force_Attacks",
+    defaultSeverity: "moderate",
+  },
+
   // ---------- a11y ----------
   "a11y:color-contrast": {
     id: "a11y:color-contrast",

@@ -92,6 +92,38 @@ const ENTRIES: ActionCatalogEntry[] = [
       "The response headers of every crawled page were compared with widely recommended settings: https, Strict-Transport-Security, Content-Security-Policy (present and not trivially weak), X-Frame-Options or frame-ancestors, X-Content-Type-Options, Referrer-Policy, and the Secure, HttpOnly and SameSite flags of cookies (cookie names only; values are never recorded). This is a passive configuration review, not a penetration test.",
   },
   {
+    id: "auth-checks",
+    category: "Security",
+    method:
+      "Opens every page and data address seen while logged in again without logging in, and reports anything that still shows its content to logged-out visitors.",
+    methodology:
+      "Every page the logged-in crawl loaded, and the data (API) calls those pages and the flow map made, were requested again without the login session, as plain GET requests that do not follow redirects. A redirect, 401 or 403 counts as protected, as does a login form shown in place of the content. A normal answer with content counts as exposed, unless the address also loaded on a short crawl without login from the start page (then it is public by design). Only addresses the run actually saw can be checked, and addresses that look like sign-out or delete actions are never requested.",
+  },
+  {
+    id: "idor",
+    category: "Security",
+    method:
+      "Opens records that belong to one test user (orders, invoices, profiles: anything with an id in the address) with a second test user's login, and reports records the second user can see.",
+    methodology:
+      "Addresses with a numeric or uuid id that the first login session saw (crawl, flow map and data calls) were requested with that session and then with the second session, as GET requests that do not follow redirects; nothing is changed on the site. A refusal (401, 403, 404 or a redirect) counts as isolated. When the second user received the same content (at least 90% of the same words by default), the address was also requested without login: if it loads the same for anyone it is public, otherwise it is reported as leaked. Different content is reported as inconclusive. Ids are only replayed as seen, never guessed, and the check needs two sessions of different users. It ran only because intrusive tests were confirmed for this run.",
+  },
+  {
+    id: "injection",
+    category: "Security",
+    method:
+      "Sends harmless markers (an inert piece of formatting code and a single quote) in address parameters and search-style form fields, and reports input shown back as page code, database error messages and server errors.",
+    methodology:
+      "Each distinct address parameter and text field of a GET form received two requests: one with an inert marker tag (no script) and one with the usual value plus a single quote. The marker coming back as live HTML, or turned into a live element by the page's own scripts (checked in a browser with every data-changing request blocked), is reported as unescaped output; known database error messages are reported as SQL errors; other 5xx answers as server errors. POST forms were only tested when form submissions were allowed for the run. Forms that look like delete, pay or sign out and anything on other sites were never sent. These light checks find obvious problems only and do not replace a full penetration test. It ran only because intrusive tests were confirmed for this run.",
+  },
+  {
+    id: "rate-limits",
+    category: "Security",
+    method:
+      "Sends a fixed number of invalid login attempts (made-up user, wrong password) to each login form, and to other forms you selected, and checks whether the site starts refusing them.",
+    methodology:
+      "Each login form (exactly one password field; sign-up forms are left out) and each selected form received exactly the configured number of POST requests in quick succession, without a login session, with a made-up example.com user and a random wrong password. An attempt counts as throttled on a 429 status, a Retry-After header, a captcha or lockout message that the first answer did not show, or when it is clearly slower than the first attempts (at least three times and two seconds slower). Hidden fields such as anti-forgery tokens are not sent, so some forms may reject every attempt for that reason alone; limits that apply only after more attempts than configured are not seen. It ran only because intrusive tests were confirmed for this run.",
+  },
+  {
     id: "a11y",
     category: "Non-functional",
     method:
@@ -169,6 +201,7 @@ export const CATALOG_ORDER = [
   "visual",
   "headers",
   "auth-checks",
+  "idor",
   "injection",
   "rate-limits",
   "map-diff",
@@ -200,6 +233,7 @@ const PLANNED_CATEGORY: Record<string, string> = {
   responsive: "Non-functional",
   visual: "Non-functional",
   "auth-checks": "Security",
+  idor: "Security",
   injection: "Security",
   "rate-limits": "Security",
   "map-diff": "Maintenance",
