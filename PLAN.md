@@ -7,7 +7,7 @@
 
 ## Status
 
-*Last updated: 2026-12-03*
+*Last updated: 2026-12-04*
 
 ### Phases
 
@@ -19,42 +19,30 @@
 | 3 | Report: client and technical editions; HTML, PDF, JSON, CSV | ✅ Done |
 | 4 | Flows, logins and input robustness | ✅ Done (MVP) |
 | 5 | Non-functional: accessibility, performance, responsive & cross-browser, visual | ✅ Done (MVP) |
-| 6 | Security: auth checks, injection & XSS, rate limits | 🔄 In progress (MVP level, started 2026-12-03) |
-| 7 | Maintenance & polish: map diffing, compare view | ⏳ Planned |
+| 6 | Security: auth checks, IDOR, injection & XSS, rate limits | ✅ Done (MVP) |
+| 7 | Maintenance & polish: map diffing, compare view | ⏳ Next — ready to start (MVP level) |
 
 ### Verification on `main` (Site-Testing repository)
 
 | Suite | Result |
 |---|---|
 | Type check, production build | clean |
-| Unit tests (`npm run test:unit`) | 292 passed |
-| Acceptance tests (`npm run test:acceptance`) | 187 passed, 1 skipped (intrusive actions; none exist yet) |
+| Unit tests (`npm run test:unit`) | 316 passed |
+| Acceptance tests (`npm run test:acceptance`) | 188 passed (the intrusive-action test now runs) |
 | End-to-end browser tests (`npm run test:e2e`) | 24 / 24 passed; the run fails if the test site records any data-changing or dangerous request |
-| Accessibility (axe) | 0 violations on every app page and dashboard tab (Phase 2 audit) and on both report editions (Phase 3); Phase 5 tabs audited (no serious/critical); Phase 4 views not separately audited (MVP) |
+| Accessibility (axe) | 0 violations on every app page and dashboard tab (Phase 2 audit) and on both report editions (Phase 3); Phase 5 tabs audited (no serious/critical); Phase 4 and 6 views not separately audited (MVP) |
 
 ### Actions
 
 | Status | Actions |
 |---|---|
 | ✅ Built | `discover`, `extract` (Phase 1) · `smoke`, `links`, `form-validation`, `headers`, `ai-plan`, `review`, `export-suite`, `run-suite` (Phase 2) · report built automatically after every run (Phase 3) · `flows`, `flow-tests`, `negative-paths`, `fuzz`, login sessions (Phase 4) · `a11y`, `performance`, `responsive`, `visual` (Phase 5) |
-| 🔄 Phase 6 | `auth-checks` (passive), `idor`, `injection`, `rate-limits` (intrusive) |
+| ✅ Phase 6 | `auth-checks` (passive), `idor`, `injection`, `rate-limits` (intrusive: per-run opt-in + typed hostname) |
 | ⏳ Phase 7 | `map-diff` |
 
 ### In progress now
 
-**Phase 6 (Security), MVP level.** Two developers in parallel worktrees plus the lead (brief:
-`docs/phase6/BRIEF.md`). Auth checks are split in two so the existing safety gate applies cleanly:
-`auth-checks` (passive: pages and APIs seen while logged in, requested again logged out) and
-`idor` (intrusive: user A's object URLs replayed with user B's session). `injection` and
-`rate-limits` are intrusive too: they run only with the per-run opt-in and the typed hostname.
-The lead added the result contracts and security ground truth to the fixture: two users, an
-exposed reports page, a leaking orders URL vs isolated invoices, a SQL-error product page,
-and a rate-limited vs unlimited login.
-
-| Role | Task |
-|---|---|
-| Backend developer | The four actions, rule catalog entries, one smoke run with strict safety assertions |
-| Frontend developer | Safety panel lists exactly what intrusive actions will send; second-session option for IDOR; Security preset; result views |
+Nothing — Phase 6 closed on 2026-12-04. Phase 7 (map diffing, compare view) starts when you give the go-ahead.
 
 ### Try it yourself
 
@@ -66,22 +54,28 @@ folder in VS Code; the "Where things are" table in the README maps the folders.
 
 ### Next up
 
-1. **Phase 6 (Security)**: in progress (see above).
-2. **Known limits from Phase 5** (accepted for MVP):
+1. **Phase 7 (Maintenance & polish)** at MVP level: `map-diff` (compare a run's map with an earlier run of the same site: new, missing and changed pages, fields and flows; findings new / fixed / still present), a compare view, and a "Regression check after deploy" preset.
+2. **Known limits from Phase 6** (accepted for MVP):
+   - POST probes in `injection` and `rate-limits` don't send hidden fields (e.g. anti-forgery tokens), so such forms may reject every attempt; the report says so.
+   - No ZAP / Burp integration (deferred until Docker or a local ZAP is available).
+   - `idor` replays the ids it saw; it never guesses new ones.
+   - `auth-checks` reloads pages in a browser to find API calls (more traffic; `findApiCalls: false` turns it off).
+3. **Known limits from Phase 5** (accepted for MVP):
    - No Lighthouse: performance is measured in the page (TTFB, LCP, CLS, weight, requests); INP/TBT not measured.
    - Firefox and WebKit run only when installed (`npx playwright install firefox webkit`); otherwise responsive uses Chromium and says so.
    - The visual baseline is the latest earlier run of the same site with `visual` (or the `baselineRunId` option); there is no "mark as baseline" button.
    - Not built: responsive replay of flows at each size; the "Esc closes dialogs" keyboard check.
-3. **Known limits from Phase 4** (accepted for MVP):
+4. **Known limits from Phase 4** (accepted for MVP):
    - No scripted login or automatic re-login when a session expires mid-run; re-record the session.
    - Exported suites don't carry the login session, so exported flow tests on protected pages fail outside the app.
    - The map labels every node "anonymous" even on logged-in runs.
-4. **Small open items** (from Phase 3): trailing-slash redirects not recorded as `finalUrl`; screenshots repeated as data URIs in the technical HTML; `react-dom/server` loaded at runtime by the report renderer; `@anthropic-ai/sdk` upgrade deferred.
+5. **Small open items** (from Phase 3): trailing-slash redirects not recorded as `finalUrl`; screenshots repeated as data URIs in the technical HTML; `react-dom/server` loaded at runtime by the report renderer; `@anthropic-ai/sdk` upgrade deferred.
 
 ### Plan change log
 
 | Date | Change |
 |---|---|
+| 2026-12-04 | **Phase 6 done (MVP).** `auth-checks` (pages and APIs seen while logged in, requested again logged out), `idor` (user A's object URLs with user B's session), `injection` (harmless markers: unescaped reflection, SQL errors), `rate-limits` (exactly N invalid attempts per login form). Intrusive actions re-check the opt-in and hostname before sending anything. New run lists exactly what each intrusive action will send. Verified: unit 316, acceptance 188, e2e 24/24. |
 | 2026-12-03 | **Phase 6 started** (MVP, two developers). Auth checks split into `auth-checks` (passive) and `idor` (intrusive); security ground truth added to the fixture. |
 | 2026-12-02 | **Phase 5 done (MVP).** `a11y` (axe WCAG A/AA per page + keyboard pass), `performance` (TTFB, LCP, CLS, weight, requests; Core Web Vitals grades), `responsive` (phone/tablet/desktop in Chromium, plus Firefox/WebKit when installed), `visual` (pixelmatch against the latest earlier run, with masks); dashboard tabs and a Non-functional preset. Lighthouse deferred. Verified: unit 292, acceptance 187 + 1 skipped, e2e 24/24. Plan: `docs/superpowers/plans/2026-12-02-phase5-non-functional.md`. |
 | 2026-11-30 | v2 plan written: selectable actions, live progress, detailed reports. Catalog based on your list: mapping, functional, robustness, non-functional, security, maintenance. |
@@ -1009,4 +1003,31 @@ into pages; unit and acceptance tests run without the bundler and passed. `axe-c
 
 **One older test updated** (the rule catalog's "unknown id" example was `a11y:color-contrast`,
 which is now a known rule).
+
+### Phase 6: Security ✅ (MVP)
+
+Two developers + lead (brief: `docs/phase6/BRIEF.md`). Auth checks were split in two so the
+existing safety gate applies cleanly.
+
+| Action | Risk | What it does |
+|---|---|---|
+| `auth-checks` | passive | Pages from the crawl and API calls from flows/page loads, requested again without the login session (GET, no redirects followed); a short anonymous crawl decides what's public. |
+| `idor` | intrusive | User A's object URLs (numeric/uuid ids) replayed as A, then with session B; a match is double-checked logged out so public pages aren't reported. GET only; fails clearly without a second session. |
+| `injection` | intrusive | Inert `<b data-qa-inj>` marker and a trailing quote in URL parameters and GET form fields (POST forms only in full mode); detects unescaped reflection (also after page scripts run), SQL error messages, 5xx. |
+| `rate-limits` | intrusive | Exactly N POSTs per login form (plus forms you pick) with a made-up user and wrong password, no session; throttled = 429, Retry-After, or new captcha/lockout wording. |
+
+**UI:** New run lists exactly what each selected intrusive action will send (from its
+options) above the opt-in and hostname confirmation; second login session for IDOR; preset
+"Security (permission required)"; result views for the four actions.
+
+**Smoke run on the fixture** (opt-in + hostname, sessions A and B): reports page exposed and
+the user API protected; orders leak and invoices are isolated; only the echo form is flagged;
+the product page gives a SQL error; `/qa/sec/login` throttles from attempt 6 with exactly 10
+POSTs and `/qa/app/login` is flagged as not throttled; no dangerous hits; the only
+data-changing requests are the rate-limit attempts; no session value anywhere in the run
+folders or reports; intrusive runs without the opt-in or with the wrong hostname are refused.
+
+**Found and fixed:** a fixture routing clash (`/qa/sec` vs `/qa/secure-headers`); rate-limit
+detection mistaking page wording for a lockout; the report rule test now covers every
+action's rule ids.
 

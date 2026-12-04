@@ -9,7 +9,7 @@ import { evaluatePage } from "@/lib/checks/headers";
 import { RULES, ruleInfo } from "@/lib/report/rules";
 
 const SOURCE_DIRS = ["src/lib/actions", "src/lib/checks", "src/lib/forms", "src/lib/suite"];
-const PREFIXES = ["smoke", "links", "form-validation", "headers", "ai-plan", "review", "export-suite", "run-suite", "discover", "extract"];
+const PREFIXES = ["smoke", "links", "form-validation", "headers", "ai-plan", "review", "export-suite", "run-suite", "discover", "extract", "flows", "flow-tests", "negative-paths", "fuzz", "a11y", "performance", "responsive", "visual", "auth-checks", "idor", "injection", "rate-limits"];
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
