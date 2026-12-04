@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CATEGORY_ORDER, CatalogAction, PLANNED, blockedActions, humanize, prerequisites } from "@/components/catalog";
+import { CATEGORY_ORDER, CatalogAction, PLANNED, blockedActions, humanize, intrusiveSummary, prerequisites } from "@/components/catalog";
 import type { AuthProfileMeta } from "@/lib/auth/types";
 
 type OptionValues = Record<string, Record<string, unknown>>;
@@ -33,6 +33,11 @@ const PRESETS: Preset[] = [
     label: "Non-functional",
     description: "Accessibility, performance, responsive layout and visual changes against an earlier run.",
     ids: () => ["discover", "a11y", "performance", "responsive", "visual"],
+  },
+  {
+    label: "Security (permission required)",
+    description: "Header checks, pages and APIs reachable when logged out, cross-user access (IDOR), harmless injection markers and login rate limits. Needs the intrusive opt-in, the typed hostname and two login sessions.",
+    ids: () => ["headers", "auth-checks", "idor", "injection", "rate-limits"],
   },
   { label: "Map only", description: "Discover pages and extract fields, buttons and forms.", ids: () => ["discover", "extract"] },
   {
@@ -96,6 +101,44 @@ function OptionInput({ name, value, onChange }: { name: string; value: unknown; 
   return (
     <div className="field compact">
       <span>{humanize(name)}</span> <code className="mono-dim">{JSON.stringify(value)}</code>
+    </div>
+  );
+}
+
+/** The idor option `secondProfile`: user B's saved session, never the run's "Log in with" profile. */
+function SecondSessionSelect({
+  id,
+  value,
+  profiles,
+  authProfile,
+  onChange,
+}: {
+  id: string;
+  value: unknown;
+  profiles: AuthProfileMeta[] | null;
+  authProfile: string;
+  onChange: (v: string | null) => void;
+}) {
+  const current = typeof value === "string" ? value : "";
+  const choices = (profiles ?? []).filter((p) => p.name !== authProfile);
+  const hintId = `${id}-hint`;
+  return (
+    <div className="field compact">
+      <label htmlFor={id}>Second login session</label>
+      <select id={id} value={current} onChange={(e) => onChange(e.target.value || null)} aria-describedby={hintId}>
+        <option value="">Choose a session…</option>
+        {choices.map((p) => (
+          <option key={p.name} value={p.name}>
+            {p.name} · {p.origins.map(hostOf).filter(Boolean).join(", ") || "no origins"}
+          </option>
+        ))}
+        {current && profiles && !choices.some((p) => p.name === current) && <option value={current}>{current} (not available)</option>}
+      </select>
+      <span id={hintId} className="field-hint">
+        {choices.length === 0
+          ? "No other saved login session. Import one for a second user in Settings."
+          : "User B: their session replays user A’s object URLs. Excludes the “Log in with” session."}
+      </span>
     </div>
   );
 }
@@ -193,10 +236,17 @@ function NewRun() {
   const effective = useMemo(() => new Set([...selected, ...locked]), [selected, locked]);
   const chosen = actions.filter((a) => effective.has(a.id) && !blocked.has(a.id));
   const blockedSelected = actions.filter((a) => selected.has(a.id) && blocked.has(a.id));
-  const needsSubmissionsChoice = chosen.some((a) => a.risk === "interactive");
+  // Injection tries POST forms only in full mode, which the form-submissions opt-in turns on.
+  const needsSubmissionsChoice = chosen.some((a) => a.risk === "interactive" || a.id === "injection");
   const intrusive = chosen.filter((a) => a.risk === "intrusive");
   const host = hostOf(url);
   const needsHostConfirm = allowSubmissions || allowIntrusive || intrusive.length > 0;
+  const intrusivePlan = intrusive.map((a) => ({ id: a.id, ...intrusiveSummary(a, options[a.id], { authProfile, allowSubmissions }) }));
+
+  // User B can't be the run's own session: clear the IDOR choice when "Log in with" takes it.
+  useEffect(() => {
+    if (authProfile && options.idor?.secondProfile === authProfile) setOptions((o) => ({ ...o, idor: { ...o.idor, secondProfile: null } }));
+  }, [authProfile, options.idor?.secondProfile]);
 
   const toggle = (id: string) => {
     if (blocked.has(id) && !selected.has(id)) return;
@@ -402,14 +452,25 @@ function NewRun() {
                         </button>
                         {openOptions === a.id && (
                           <div className="action-options" id={optionsId}>
-                            {optKeys.map((k) => (
+                            {optKeys.map((k) =>
+                              a.id === "idor" && k === "secondProfile" ? (
+                                <SecondSessionSelect
+                                  key={k}
+                                  id={`opt-${a.id}-${k}`}
+                                  value={options[a.id]?.[k] ?? a.defaultOptions[k]}
+                                  profiles={profiles}
+                                  authProfile={authProfile}
+                                  onChange={(val) => setOptions((o) => ({ ...o, [a.id]: { ...o[a.id], [k]: val } }))}
+                                />
+                              ) : (
                               <OptionInput
                                 key={k}
                                 name={k}
                                 value={options[a.id]?.[k] ?? a.defaultOptions[k]}
                                 onChange={(val) => setOptions((o) => ({ ...o, [a.id]: { ...o[a.id], [k]: val } }))}
                               />
-                            ))}
+                              )
+                            )}
                           </div>
                         )}
                       </>
@@ -488,15 +549,23 @@ function NewRun() {
               Allow form submissions on this site (production sites are read-only otherwise)
             </label>
             <p className="empty-hint">
-              Interactive actions selected: {chosen.filter((a) => a.risk === "interactive").map((a) => a.label).join(", ")}. On hosts labelled
+              Actions that may submit forms: {chosen.filter((a) => a.risk === "interactive" || a.id === "injection").map((a) => a.label).join(", ")}. On hosts labelled
               production (the default, see <a href="/settings">Settings</a>) they fill forms but never submit them unless you allow it here.
             </p>
           </>
         )}
         {intrusive.length > 0 && (
           <div className="warning-box">
-            <strong>Intrusive actions selected:</strong> {intrusive.map((a) => a.label).join(", ")}. These send attack payloads or bursts of
-            requests.
+            <strong>Intrusive actions selected:</strong> {intrusive.map((a) => a.label).join(", ")}. These send test payloads or bursts of
+            requests. What will be sent:
+            <ul className="intrusive-plan" aria-label="What the intrusive actions will send" style={{ margin: "var(--space-1_5) 0", paddingLeft: "var(--space-4_5)" }}>
+              {intrusivePlan.map((p) => (
+                <li key={p.id}>
+                  {p.text}
+                  {p.warning && <strong> {p.warning}</strong>}
+                </li>
+              ))}
+            </ul>
             <label className="inline-check">
               <input type="checkbox" checked={allowIntrusive} onChange={(e) => setAllowIntrusive(e.target.checked)} />
               Run intrusive tests against this site
